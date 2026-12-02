@@ -77,7 +77,8 @@ record = {
     "signals": [],
     "stdinClosed": False,
 }
-lock = threading.Lock()
+# 可重入：信号处理函数（on_signal）跑在主线程里，主线程自己正拿着这把锁时来了信号，普通的锁会把自己卡死、进程永远不退出
+lock = threading.RLock()
 answered = threading.Condition(lock)
 state = {"thread": None, "turn": None, "completed": False, "interrupted": False}
 
