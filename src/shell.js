@@ -196,10 +196,14 @@
   motion.track(filmstrip, '[aria-current="true"]');
 
   // 先按舞台上的页数摆好缩略图的按钮，再等画布有像素了画上去（HTML 卡片要出图后才有）
+  // 连着出两次图时，前一次的小图可能比后一次的回来得晚：只认最新的那一次，旧的不能把新摆好的缩略图裁掉
+  let filmRound = 0;
   async function renderFilmstrip() {
+    const round = (filmRound += 1);
     placeThumbs(document.querySelectorAll("#stageCards .stage-card").length);
     // 小图直接从 PNG 缩，不要整页画布（十几页就是几百 MB）
     const thumbs = await mc.render.thumbnails({ width: 120, height: 160 });
+    if (round !== filmRound) return;
     placeThumbs(thumbs.length);
     thumbs.forEach((source, index) => {
       const context = filmstrip.children[index].firstElementChild.getContext("2d");

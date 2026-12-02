@@ -199,6 +199,52 @@ struct ShellLayoutTests {
         }
     }
 
+    @Test("连着出两次图（页数从一页变三页），前一次的出图晚回来：胶片照最新的那一次，晚回来的小图不把它裁掉")
+    func staleThumbnailsDoNotTrimFilmstrip() async throws {
+        let harness = ShellHarness(onboarding: false)
+        try await harness.load()
+        let result = try await harness.evaluate(Self.helpers + """
+            const wait = async (check) => {
+              for (let tries = 0; tries < 200; tries += 1) {
+                if (check()) return true;
+                await new Promise((resolve) => setTimeout(resolve, 25));
+              }
+              return false;
+            };
+            const thumbs = () => ui.all("第", { within: "全部卡片" }).map(ui.name);
+            await mc.drafts.create({ markdown: "只有一页" });
+            await mc.render.pages();
+            await wait(() => thumbs().length === 1);
+            await new Promise((resolve) => setTimeout(resolve, 500)); // 刚打开时那几次出图的小图都回来了
+            // 壳给「还是一页」那一版出的图晚 700 毫秒才交回来（像机器忙的时候）：前一次改动要的小图就比后一次的晚到
+            const original = MediaCraftNative.rasterCards;
+            let rasters = 0;
+            MediaCraftNative.rasterCards = async (request) => {
+              const reply = await original(request);
+              if (JSON.stringify(request).includes("还是一页")) {
+                rasters += 1;
+                await new Promise((resolve) => setTimeout(resolve, 700));
+              }
+              return reply;
+            };
+            let renders = 0;
+            mc.on("rendered", () => { renders += 1; });
+            void mc.drafts.update({ markdown: "还是一页" });
+            const first = await wait(() => renders >= 1 && rasters >= 1);
+            void mc.drafts.update({ markdown: "第一页\\n\\n[[分页]]\\n\\n第二页\\n\\n[[分页]]\\n\\n第三页" });
+            const placed = first && await wait(() => renders >= 2 && thumbs().length === 3);
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            MediaCraftNative.rasterCards = original;
+            return { rasters, placed, thumbs: thumbs(), cards: (await mc.render.canvases()).length };
+        """) as? [String: Any]
+        await harness.tearDown()
+
+        #expect((result?["rasters"] as? Int ?? 0) >= 1 && result?["placed"] as? Bool == true, "前一次的出图确实被拖住了，后一次先摆好三张：\(result ?? [:])")
+        #expect(result?["cards"] as? Int == 3)
+        #expect(result?["thumbs"] as? [String] == ["第 1 张", "第 2 张", "第 3 张"], "晚回来的那份（一页的）不算数：\(result?["thumbs"] ?? "")")
+        #expect(harness.pageErrors == [])
+    }
+
     @Test("预览舞台：一次看一张大卡片；上一张 / 下一张、胶片、页码同步，出图后停在原来那张，光标移到哪页就跟到哪页")
     func stageShowsOneCardAtATime() async throws {
         let harness = ShellHarness(onboarding: false)
