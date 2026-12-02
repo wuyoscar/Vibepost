@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-/// 说 ACP 的 AI 后端（OpenCode、Oh My Pi、Kimi Code：`<程序> acp`，stdio 上的 JSON-RPC）：开会话、说明书随第一句给、流式回复、
+/// 说 ACP 的 AI 后端（OpenCode、Oh My Pi、Kimi Code、Antigravity：`<程序> acp`，stdio 上的 JSON-RPC）：开会话、说明书随第一句给、流式回复、
 /// 改稿进修改对比、续会话；权限请求的三种回答与「本次会话都允许」；模型与推理强度来自它自己报的选单；
 /// 停止、续不上、出错、没登录、找不到时的指引；壳只放行认得的几种请求。
 /// 程序换成假的可执行文件（Fixtures/ai/fake-acp），它记下每次调用收到的每一行与页面的回答。
@@ -103,7 +103,7 @@ struct AIACPTests {
         #expect(agent.params(1, "session/resume")?["sessionId"] as? String == first?["sessionId"] as? String, "下一轮续上同一个会话")
         #expect(agent.prompt(1) == "再来一句", "续上的会话不再带说明书：\(agent.prompt(1).prefix(80))")
         #expect(result?["ends"] as? [String] == ["done", "done"])
-        #expect(result?["backends"] as? [String] == ["claude", "codex", "opencode", "omp", "kimi"])
+        #expect(result?["backends"] as? [String] == ["claude", "codex", "opencode", "omp", "kimi", "agy"])
         #expect((result?["longest"] as? Int ?? .max) < 3000, "工具调用的整份输出不推给页面：\(result?["longest"] ?? "")")
         #expect(harness.pageErrors == [])
     }
@@ -263,6 +263,63 @@ struct AIACPTests {
         let smuggled = try #require(agent.params(1, "session/new"))
         #expect(Self.canonical(smuggled["cwd"]) == Self.canonical(agent.calls()[1]["cwd"]) && Self.canonical(smuggled["cwd"]) != "", "工作目录由壳定")
         #expect((smuggled["mcpServers"] as? [[String: Any]])?.map { $0["name"] as? String } == ["mediacraft"], "页面给的 MCP 服务不带进去，只有壳挂的那一个")
+        #expect(result?["ends"] as? [String] == ["done", "done"])
+        #expect(harness.pageErrors == [])
+    }
+
+    @Test("Antigravity：开会话后先把权限模式调成 accept-edits（改稿子不用问、运行命令先问），续上的会话它又回到默认、每轮都再调一次；它的写法也认得：App 的工具叫 Run mcp_mediacraft_<工具>（直接放行、不记一行），命令写在 rawInput.CommandLine（确认框里看得到，「本次会话都允许」之后同一条不再问）；回复里指向工作副本的本机文件链接只留名字")
+    func antigravityModeAndItsSpellings() async throws {
+        let agent = try FakeACP(program: "agy", script: [
+            FakeACP.mcp(1, "initialize", ["protocolVersion": "2025-06-18", "capabilities": [:] as [String: Any], "clientInfo": ["name": "fake", "version": "1"]]),
+            FakeACP.update("tool_call", ["toolCallId": "m1", "title": "Run mcp_mediacraft_set_theme", "kind": "other", "status": "pending", "rawInput": ["name": "纯黑"]]),
+            FakeACP.permission(40, kind: "other", title: "Run mcp_mediacraft_set_theme", input: ["name": "纯黑", "toolSummary": "换主题"], callId: "m1"),
+            FakeACP.appTool(2, "set_theme", ["theme": "纯黑"]),
+            FakeACP.update("tool_call_update", ["toolCallId": "m1", "status": "completed"]),
+            FakeACP.permission(41, kind: "execute", title: "echo hi", input: ["CommandLine": "echo hi", "WaitMsBeforeAsync": 5000]),
+        ] + FakeACP.tool("call-41", kind: "execute", title: "echo hi", input: ["CommandLine": "echo hi"]) + FakeACP.text(["好了，改在 [draft.md](file:///private/tmp/", "work/draft.md#L1) 里。"]))
+        try agent.script([FakeACP.permission(0, kind: "execute", title: "echo hi", input: ["CommandLine": "echo hi"])] + FakeACP.reply("又跑了一次"), call: 2)
+        defer { agent.remove() }
+        let harness = ShellHarness(terminalPath: [agent.directory], onboarding: false)
+        try await harness.load()
+        let result = try await harness.evaluate(Self.helpers("Antigravity") + """
+            await mc.drafts.create({ markdown: "# 周末\\n\\n第一段文字。\\n", theme: "notes" });
+            await mc.ai.setBackend("agy");
+            await openAI();
+            ask("换个深色的主题，再跑一条命令");
+            await until(() => sheetView().shown);
+            const first = sheetView();
+            ui.click("本次会话都允许", { within: sheet() });
+            await until(() => finished(1));
+            const theme = (await mc.drafts.current()).theme;
+            let asked = false;
+            const watch = setInterval(() => { if (sheetView().shown) asked = true; }, 20);
+            ask("再跑一次");
+            await until(() => finished(2));
+            clearInterval(watch);
+            return { first, theme, asked, lines: lines(), ends: (await ends()).map((end) => end.state),
+              replies: (await messages()).filter((message) => message.role === "assistant").map((message) => message.text),
+              tools: (await messages()).filter((message) => message.role === "tool").map((message) => message.text),
+              decisions: (await messages()).filter((message) => message.role === "permission").map((message) => [message.decision, message.text]) };
+        """) as? [String: Any]
+        await harness.tearDown()
+
+        #expect(agent.methods(0) == ["initialize", "session/new", "session/set_config_option", "session/prompt"], "\(agent.methods(0))")
+        let mode = agent.params(0, "session/set_config_option")
+        #expect(mode?["configId"] as? String == "mode" && mode?["value"] as? String == "accept-edits", "\(mode ?? [:])")
+        #expect(agent.methods(1) == ["initialize", "session/resume", "session/set_config_option", "session/prompt"], "续上的会话它又回到默认，再调一次：\(agent.methods(1))")
+        #expect(agent.params(1, "session/set_config_option")?["value"] as? String == "accept-edits")
+        let first = result?["first"] as? [String: Any]
+        #expect(first?["title"] as? String == "Antigravity 想运行命令" && first?["detail"] as? String == "echo hi", "第一个确认框就是那条命令（App 的工具没问）：\(first ?? [:])")
+        #expect(agent.chosen(0, 40) == "once", "App 的工具要权限时直接放行")
+        #expect(result?["theme"] as? String == "ink", "主题真的换了")
+        let lines = result?["lines"] as? [[String]] ?? []
+        #expect(!lines.contains { $0.last?.contains("mcp_mediacraft_set_theme") == true }, "它自己报的这次工具调用不再记一行：\(lines)")
+        #expect(result?["tools"] as? [String] == ["运行 echo hi"], "\(result?["tools"] ?? "")")
+        let decisions = result?["decisions"] as? [[String]] ?? []
+        #expect(decisions == [["session", "运行命令：echo hi"]], "\(decisions)")
+        #expect(agent.chosen(0, 41) == "once" && agent.chosen(1, 0) == "once", "「本次会话都允许」对它也只答这一次；同一条命令下一轮直接放行")
+        #expect(result?["asked"] as? Bool == false, "不再弹确认框")
+        #expect(result?["replies"] as? [String] == ["好了，改在 draft.md 里。", "又跑了一次"], "回复里指向工作副本的本机文件链接只留名字：\(result?["replies"] ?? "")")
         #expect(result?["ends"] as? [String] == ["done", "done"])
         #expect(harness.pageErrors == [])
     }

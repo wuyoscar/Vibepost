@@ -76,6 +76,7 @@ struct AgentProgram: Sendable {
     static let opencode = AgentProgram(name: "opencode", settingsKey: "opencodePath", check: nil)
     static let omp = AgentProgram(name: "omp", settingsKey: "ompPath", check: nil)
     static let kimi = AgentProgram(name: "kimi", settingsKey: "kimiPath", check: nil)
+    static let agy = AgentProgram(name: "agy", settingsKey: "agyPath", check: nil)
 }
 
 /// 找到的程序：可执行文件、版本，以及启动它要用的环境变量（终端里的那一套）。

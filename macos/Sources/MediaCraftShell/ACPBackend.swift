@@ -1,7 +1,7 @@
 import Foundation
 
 /// 说 ACP（Agent Client Protocol）的本机 Agent：`<程序> acp`，stdio 上的 JSON-RPC（每行一条），在这篇稿子的工作副本目录里运行。
-/// 一个实现管几个程序（OpenCode、Oh My Pi、Kimi Code），各自只差程序名、子命令与另加的环境变量。
+/// 一个实现管几个程序（OpenCode、Oh My Pi、Kimi Code、Antigravity），各自只差程序名、子命令与另加的环境变量。
 /// 壳只写开头的 initialize（说明这边不提供读写文件、终端：它用自己的工具）；开会话或续会话、换模型与推理强度、发这一轮、
 /// 回答它的权限请求，都由页面的适配器（src/ai/backends/acp.js）写好经 `ai/respond` 送进来，壳只放行这几种，
 /// 会话的工作目录由壳定；挂给它的 MCP 服务只有一个，也由壳定：App 的工具（这一轮的套接字，见 AIToolServer）。
@@ -19,6 +19,8 @@ struct ACPBackend: AIBackend {
     /// Oh My Pi 的 ACP 模式本来就是改文件不问、运行命令先问
     static let omp = ACPBackend(id: "omp", environment: [:])
     static let kimi = ACPBackend(id: "kimi", environment: [:])
+    /// Antigravity 默认连改文件都问：页面的适配器开会话后把它的权限模式调成 accept-edits（改文件不问、运行命令先问）
+    static let agy = ACPBackend(id: "agy", environment: [:])
 
     /// 握手的请求 id（页面的适配器从 2 起用）
     static let initializeId = 1
@@ -114,7 +116,8 @@ struct ACPBackend: AIBackend {
         }
         if let input = update["rawInput"] as? [String: Any] {
             var fields: [String: Any] = [:]
-            for key in ["command", "path", "filePath", "file_path", "url"] {
+            // 各家的写法：命令是 command（Antigravity：CommandLine），路径是 path / filePath / file_path（Antigravity：Path）
+            for key in ["command", "CommandLine", "path", "filePath", "file_path", "Path", "url"] {
                 if let value = input[key] as? String { fields[key] = String(value.prefix(Self.textLimit)) }
             }
             kept["rawInput"] = fields

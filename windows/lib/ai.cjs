@@ -20,9 +20,9 @@ const sleep = delay => new Promise(resolve => setTimeout(resolve, delay));
 const FORWARDED = new Set(['item/started', 'item/completed', 'item/agentMessage/delta', 'error', 'turn/completed']);
 const METHODS = new Set(['thread/start', 'thread/resume', 'turn/start', 'turn/interrupt']);
 const picked = (value, keys) => Object.fromEntries(Object.entries(value || {}).filter(([key]) => keys.includes(key)));
-// ACP（Agent Client Protocol）后端：OpenCode、Oh My Pi、Kimi Code，都是 `<程序> acp`，stdio 上的 JSON-RPC。
+// ACP（Agent Client Protocol）后端：OpenCode、Oh My Pi、Kimi Code、Antigravity，都是 `<程序> acp`，stdio 上的 JSON-RPC。
 // 页面的适配器在 src/ai/backends/acp.js；Mac 壳的同一份规矩在 macos/Sources/MediaCraftShell/ACPBackend.swift。
-const ACP = new Set(['opencode', 'omp', 'kimi']);
+const ACP = new Set(['opencode', 'omp', 'kimi', 'agy']);
 const ACP_METHODS = new Set(['session/new', 'session/resume', 'session/load', 'session/set_config_option', 'session/prompt']);
 const ACP_SESSION_METHODS = new Set(['session/new', 'session/resume', 'session/load']);
 const ACP_FORWARDED = new Set(['agent_message_chunk', 'tool_call', 'tool_call_update']);
@@ -38,7 +38,7 @@ function slimToolUpdate(line) {
   const update = line.params.update, kept = { sessionUpdate: update.sessionUpdate };
   for (const key of ['toolCallId', 'title', 'kind', 'status']) if (typeof update[key] === 'string') kept[key] = clip(update[key]);
   if (Array.isArray(update.locations)) kept.locations = update.locations.slice(0, 20).filter(value => typeof value?.path === 'string').map(value => ({ path: clip(value.path) }));
-  if (update.rawInput && typeof update.rawInput === 'object') kept.rawInput = Object.fromEntries(['command', 'path', 'filePath', 'file_path', 'url'].filter(key => typeof update.rawInput[key] === 'string').map(key => [key, clip(update.rawInput[key])]));
+  if (update.rawInput && typeof update.rawInput === 'object') kept.rawInput = Object.fromEntries(['command', 'CommandLine', 'path', 'filePath', 'file_path', 'Path', 'url'].filter(key => typeof update.rawInput[key] === 'string').map(key => [key, clip(update.rawInput[key])]));
   return { ...line, params: { ...line.params, update: kept } };
 }
 

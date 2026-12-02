@@ -16,7 +16,7 @@ final class AISessions: @unchecked Sendable {
     /// 认得的后端（页面请求里的 backend）
     private static let backends: [String: any AIBackend] = [
         "claude": ClaudeBackend(), "codex": CodexBackend(),
-        "opencode": ACPBackend.opencode, "omp": ACPBackend.omp, "kimi": ACPBackend.kimi,
+        "opencode": ACPBackend.opencode, "omp": ACPBackend.omp, "kimi": ACPBackend.kimi, "agy": ACPBackend.agy,
     ]
 
     /// 往已经退出的后端进程的 stdin 写字时，默认的 SIGPIPE 会让整个进程（App、跑测试的进程）退出；
@@ -28,7 +28,7 @@ final class AISessions: @unchecked Sendable {
     private let configuration: AIConfiguration
     /// 终端里的环境变量（登录 shell 读出来的），查找程序与读生图密钥共用
     private let terminal: TerminalEnvironment
-    /// 每个后端的程序在哪（claude、codex、opencode、omp、kimi）
+    /// 每个后端的程序在哪（claude、codex、opencode、omp、kimi、agy）
     private let locators: [String: AgentLocator]
     private let candidates: AICandidates
     private let images: AIImages
@@ -59,7 +59,7 @@ final class AISessions: @unchecked Sendable {
         self.terminal = terminal
         let settings = AgentSettings(root: configuration.root)
         locators = Dictionary(uniqueKeysWithValues: [
-            ("claude", AgentProgram.claude), ("codex", .codex), ("opencode", .opencode), ("omp", .omp), ("kimi", .kimi),
+            ("claude", AgentProgram.claude), ("codex", .codex), ("opencode", .opencode), ("omp", .omp), ("kimi", .kimi), ("agy", .agy),
         ].map { ($0, AgentLocator(program: $1, settings: settings, terminal: terminal)) })
         candidates = AICandidates(root: configuration.root)
         images = AIImages(api: configuration.imageAPI)
