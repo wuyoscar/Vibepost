@@ -1,6 +1,6 @@
 import Foundation
 
-/// 假的 ACP Agent（`Fixtures/ai/fake-acp`）：复制进一个临时目录（名字叫 opencode、omp 或 kimi），在 stdio 上像 `<程序> acp` 一样说 ACP，
+/// 假的 ACP Agent（`Fixtures/ai/fake-acp`）：复制进一个临时目录（名字叫 opencode、omp、kimi 或 agy），在 stdio 上像 `<程序> acp` 一样说 ACP，
 /// 按回放脚本发会话更新与请求，并把每次续会话或发这一轮的进程（一次调用）记在 `calls/` 里。脚本写法见 fake-acp 开头的说明。
 final class FakeACP {
     /// 放程序的目录：放进「终端」PATH（`ShellHarness(terminalPath:)`）就能被自动找到

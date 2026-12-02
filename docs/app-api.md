@@ -537,7 +537,7 @@ Claude 用它们直接操作 App（工具全名 `mcp__mediacraft__<名字>`）�
 
 ### 加一个后端
 
-现在有 Claude Code、Codex，和说 ACP 的三个（OpenCode、Oh My Pi、Kimi Code，共用一个适配器，见下面的「说 ACP 的 Agent」）。后端不是插件，没有配置文件能加一个，要改代码。只是想让别的 Agent 操作 Vibepost 时不用加后端，走 MCP 就行（[mcp.md](mcp.md)）。
+现在有 Claude Code、Codex，和说 ACP 的四个（OpenCode、Oh My Pi、Kimi Code、Antigravity，共用一个适配器，见下面的「说 ACP 的 Agent」）。后端不是插件，没有配置文件能加一个，要改代码。只是想让别的 Agent 操作 Vibepost 时不用加后端，走 MCP 就行（[mcp.md](mcp.md)）。
 
 一个命令行 Agent 要能当后端，得满足这几条：能不带界面地运行，在 stdin / stdout 上用按行的 JSON 说话；能接着上一轮的会话；要用户授权的操作能发给宿主来答。能把宿主的工具挂进去更好（App 的工具才用得上），没有也能只改工作副本里的文件。
 
@@ -583,7 +583,7 @@ Claude 用它们直接操作 App（工具全名 `mcp__mediacraft__<名字>`）�
 - Windows 的壳（`windows/lib/ai.cjs`）没有 `AIBackend` 这样的协议，启动参数、开头几行、哪行算说完都是按 `claude` / ACP 的几个 / `codex` 分支写的。
 - 测试：照 `macos/Tests/Fixtures/ai/fake-claude`、`fake-codex`、`fake-acp` 写一个假的命令行程序，测试不调真的 Agent。
 
-**说 ACP 的 Agent**（[ADR 0009](adr/0009-acp-backends.md)）：OpenCode、Oh My Pi、Kimi Code 都是 `<程序> acp`（Agent Client Protocol，stdio 上的 JSON-RPC），页面一个适配器（`src/ai/backends/acp.js`）、壳一个 `ACPBackend`（`ACPBackend.swift`）。再加一个说 ACP 的：`acp.js` 的 `AGENTS` 里登记一行（id、名字、程序名、安装与登录的命令），`AISessions.swift` 的 `backends`、`locators` 与 `AgentLocator.swift` 各加一项，`windows/lib/ai.cjs` 的 `ACP` 里加上 id，`index.html` 加选项与路径组。
+**说 ACP 的 Agent**（[ADR 0009](adr/0009-acp-backends.md)）：OpenCode、Oh My Pi、Kimi Code、Antigravity 都是 `<程序> acp`（Agent Client Protocol，stdio 上的 JSON-RPC），页面一个适配器（`src/ai/backends/acp.js`）、壳一个 `ACPBackend`（`ACPBackend.swift`）。再加一个说 ACP 的：`acp.js` 的 `AGENTS` 里登记一行（id、名字、程序名、安装与登录的命令；默认连改文件都问的再写上 `mode`：开会话后把它的权限模式调成哪一个，Antigravity 是 `accept-edits`），`AISessions.swift` 的 `backends`、`locators` 与 `AgentLocator.swift` 各加一项，`windows/lib/ai.cjs` 的 `ACP` 里加上 id，`index.html` 加选项与路径组。
 
 一轮是这样走的：
 

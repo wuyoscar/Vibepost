@@ -1,5 +1,5 @@
 // AI 后端：说 ACP（Agent Client Protocol，stdio 上的 JSON-RPC，每行一条）的本机 Agent，一个适配器管几个：
-// OpenCode（`opencode acp`）、Oh My Pi（`omp acp`）、Kimi Code（`kimi acp`）。壳那边见 AIBackends.swift 的 ACPBackend。
+// OpenCode（`opencode acp`）、Oh My Pi（`omp acp`）、Kimi Code（`kimi acp`）、Antigravity（`agy acp`）。壳那边见 ACPBackend.swift。
 // 它们各自接着很多家的模型（自己配的 OpenAI 兼容接口也算），能选的模型由 Agent 自己报（会话的 configOptions）。
 // 壳只写开头的 initialize；这里接着说：握手回来开会话或续会话，按这篇选的换模型、推理强度，再发这一轮的话。
 // 流式的回复、它用的工具、权限请求都在这里翻成会话核心（src/ai/session.js）的动作；回答经壳写回 stdin。
@@ -14,11 +14,15 @@
 
   const backends = ((root.MediaCraftAI ||= {}).backends ||= {});
 
-  // name：会话里、确认框里怎么称呼它；program：终端里的命令；install、login：找不到、没登录时指引里写的命令（没有就不写）
+  // name：会话里、确认框里怎么称呼它；program：终端里的命令；install、login：找不到、没登录时指引里写的命令（没有就不写）；
+  // ownLogin：没登录时照 login 说（它握手时报的登录办法只是一句「用 Google 账号登录」，没有命令）；
+  // mode：它的权限模式（会话设置里 category 是 mode 的选单）要调成哪一个，才是「改这篇稿子的文件不问、运行命令先问」。
+  // OpenCode 的由壳经环境变量定，Oh My Pi、Kimi Code 本来就是这样；Antigravity 默认连改文件都问，要调成 accept-edits
   const AGENTS = [
     { id: "opencode", name: "OpenCode", program: "opencode", install: "npm install -g opencode-ai", login: "opencode auth login" },
     { id: "omp", name: "Oh My Pi", program: "omp", install: "bun install -g @oh-my-pi/pi-coding-agent", login: "omp login" },
     { id: "kimi", name: "Kimi Code", program: "kimi", install: null, login: "kimi login" },
+    { id: "agy", name: "Antigravity", program: "agy", install: null, login: "agy", ownLogin: true, mode: "accept-edits" },
   ];
 
   // 我们发出的请求的 id：握手（壳写的）、开或续会话、发这一轮；换模型、推理强度从 10 数起
@@ -42,24 +46,27 @@
   // 用户拒绝了的工具调用（会话 id + 调用 id）：它随后报「没成功」时不再记一行（确认框那一行已经写了）
   const denied = new Set();
 
-  // 这个工具调用里的路径与命令（各家的写法不一样：locations、rawInput.path / filePath / file_path）
+  // 这个工具调用里的路径与命令（各家的写法不一样：locations、rawInput.path / filePath / file_path，Antigravity 是 Path；
+  // 命令是 rawInput.command，Antigravity 是 CommandLine）
   function targetsOf(call) {
     const input = call.rawInput && typeof call.rawInput === "object" ? call.rawInput : {};
-    const paths = [...(call.locations ?? []).map((location) => location?.path), input.path, input.filePath, input.file_path]
+    const paths = [...(call.locations ?? []).map((location) => location?.path), input.path, input.filePath, input.file_path, input.Path]
       .filter((path) => typeof path === "string" && path);
+    const command = [input.command, input.CommandLine].find((value) => typeof value === "string" && value);
     return {
       paths: [...new Set(paths)],
-      command: typeof input.command === "string" ? input.command : null,
+      command: command ?? null,
       url: typeof input.url === "string" ? input.url : null,
     };
   }
 
   // 这个工具调用是不是 App 的工具（各家写法不一样：OpenCode 的标题是 mediacraft_<工具>，Oh My Pi 的在 rawInput.path 里
-  // 写 xd://mcp__mediacraft_<工具>）。App 的工具执行时自己记一行、要问的自己问，这里不再记、不再问
+  // 写 xd://mcp__mediacraft_<工具>，Antigravity 的标题是 Run mcp_mediacraft_<工具>）。
+  // App 的工具执行时自己记一行、要问的自己问，这里不再记、不再问
   function isAppTool(call) {
     const input = call?.rawInput && typeof call.rawInput === "object" ? call.rawInput : {};
-    const names = [call?.title, input.path, input.name, input.tool].filter((value) => typeof value === "string");
-    return names.some((name) => new RegExp(`(^|mcp__)${TOOL_SERVER}(_|\\.|:)`).test(name));
+    const names = [call?.title, call?.name, input.path, input.name, input.tool].filter((value) => typeof value === "string");
+    return names.some((name) => new RegExp(`(^|mcp_{1,2})${TOOL_SERVER}(_|\\.|:)`).test(name));
   }
 
   // 会话里记一行：它做了什么。读文件、查找、思考不记（太碎）；没成功的写明
@@ -102,6 +109,10 @@
     return { tool: "other", title: call.title ? `使用工具「${call.title}」` : "做一个操作", detail, key: null, scopeText: "" };
   }
 
+  // 回复里指向本机文件的链接只留名字（Antigravity 爱写 [draft.md](file:///…工作副本的绝对路径#L1)）：
+  // 那是这一轮临时的工作副本，用户点不开、看了也没用
+  const plainFileLinks = (text) => text.replace(/\[([^\]\n]+)\]\(file:\/\/[^)\s]*\)/g, "$1");
+
   // 新会话的第一句带上说明书；续上的会话里它已经有了
   const promptText = (turn) => (turn.resume ? turn.prompt : `${turn.instructions}\n\n下面是用户这一轮说的话：\n\n${turn.prompt}`);
 
@@ -124,9 +135,16 @@
       return request(ID.session, method, { sessionId: turn.sessionId });
     }
 
-    // 会话有了：这篇选了模型、推理强度而它现在用的不是这个，就先换；都对了发这一轮的话
+    // 会话有了：权限模式不是我们要的就先调；这篇选了模型、推理强度而它现在用的不是这个，就先换；都对了发这一轮的话
     function proceed(turn, core) {
       const state = turn.state;
+      const mode = selectOf(state.options, "mode");
+      if (!state.modeSet) {
+        state.modeSet = true;
+        if (agent.mode && mode && mode.currentValue !== agent.mode && valuesOf(mode).some((item) => item.value === agent.mode)) {
+          return setOption(turn, core, mode.id, agent.mode, "把权限调成「改稿子不用问、运行命令先问」");
+        }
+      }
       const model = selectOf(state.options, "model");
       if (!state.modelSet) {
         state.modelSet = true;
@@ -160,6 +178,7 @@
       const state = turn.state;
       if (!state.streaming) return;
       state.streaming = false;
+      state.segment = plainFileLinks(state.segment);
       state.reply = state.segment;
       core.text(turn, state.segment);
     }
@@ -179,7 +198,11 @@
       core.result(turn, { error: problem, reply: state.reply ?? "", model: currentModel(state), durationMs: Date.now() - state.startedAt });
     }
 
-    const notLoggedIn = (state, error) => `${label} 还没有登录${state.auth ? `：${state.auth}` : agent.login ? `：在终端里运行 ${agent.login}` : ""}（${error.message ?? ""}）`;
+    const notLoggedIn = (state, error) => {
+      const command = agent.login ? `在终端里运行 ${agent.login}` : "";
+      const how = agent.ownLogin ? command : state.auth || command;
+      return `${label} 还没有登录${how ? `：${how}` : ""}（${error.message ?? ""}）`;
+    };
 
     // 我们发出的请求的回答：握手 → 开 / 续会话 →（换模型、推理强度）→ 这一轮
     function response(turn, message, core) {
@@ -326,10 +349,10 @@
       session: (ai) => (ai.resumable && ai.sessionId ? { sessionId: ai.sessionId, resume: true } : { sessionId: null, resume: false }),
       // 壳只起 `<program> acp`：开会话、续会话、换模型都由这里经 stdin 发
       launch: () => ({}),
-      // 这一轮里这边记着的：它的能力与登录办法、会话的设置（模型、推理强度的选单）、换设置的请求、工具调用、
+      // 这一轮里这边记着的：它的能力与登录办法、会话的设置（权限模式、模型、推理强度的选单）、换设置的请求、工具调用、
       // 正在流的这一段回复、最后一段回复、续不上会话、正在重放历史
       state: () => ({
-        caps: null, auth: null, options: [], pending: {}, optionRequests: 0, modelSet: false, effortSet: false,
+        caps: null, auth: null, options: [], pending: {}, optionRequests: 0, modeSet: false, modelSet: false, effortSet: false,
         calls: {}, streaming: false, segment: "", reply: null, lost: false, replaying: false, startedAt: Date.now(),
       }),
       read,

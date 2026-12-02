@@ -28,3 +28,13 @@ AI 助手只接 Claude Code 和 Codex（[ADR 0008](0008-ai-backend-claude-or-cod
 - 这一轮的工具服务开不起来时（临时目录写不了）不挂，它照样能改文件，但说明书里仍然写着有工具。
 - 问模型要开一个会话（`session/new`），Agent 那边会留下一个空会话（开在 `ai/.acp-models/` 里，一次 App 运行每个后端最多问一次）。
 - 我们对协议的假设写在假的 Agent（`macos/Tests/Fixtures/ai/fake-acp`）与 `AIACPTests` 里；这些 Agent 升级后要用真的走一轮。
+
+## 2026-12-02 补充：Antigravity
+
+加了第四个：Google 的 Antigravity（`agy acp`），决定不变，还是登记一行。它和前三个不一样的地方都在页面的适配器里（用真的 agy 1.5.21 走过两轮核对）：
+
+- 默认连改文件都问。适配器开会话后把它的权限模式（会话设置里 `mode` 那个选单）调成 `accept-edits`：改文件不问，运行命令照样先问。续上的会话它又回到默认，所以每轮都看一眼、不对就再调。
+- App 的工具它叫 `mcp_mediacraft_<工具>`（标题是 `Run mcp_mediacraft_<工具>`），而且每次用都来要权限；按名字认出来直接放行。
+- 命令写在 `rawInput.CommandLine`、路径写在 `rawInput.Path`。
+- 回复里爱带指向工作副本的 `file://` 链接，说完一段时只留文件名。
+- 它握手时报的登录办法只有一句「用 Google 账号登录」，没登录时照我们写的说：在终端里运行 `agy`。没登录时它报什么错没见过。

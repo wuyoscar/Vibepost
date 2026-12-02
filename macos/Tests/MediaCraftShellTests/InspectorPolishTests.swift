@@ -441,10 +441,10 @@ struct InspectorPolishTests {
         #expect(wide?["clipped"] as? [String] == [] && wide?["outside"] as? Int == 0, "字都写得全：\(wide ?? [:])")
         let widths = wide?["widths"] as? [Int] ?? []
         #expect(widths.count == 2 && widths[0] == widths[1] + 16, "AI 设置比会话栏两边各宽出 8：\(widths)")
-        // 每个后端一组（Codex、Claude Code，和收在「接别家的模型」里的 OpenCode、Oh My Pi、Kimi Code）
-        let idle = [false, false, false, false, false]
+        // 每个后端一组（Codex、Claude Code，和收在「接别家的模型」里的 OpenCode、Oh My Pi、Kimi Code、Antigravity）
+        let idle = [false, false, false, false, false, false]
         #expect(wide?["idle"] as? [Bool] == idle && wide?["cleared"] as? [Bool] == idle, "「保存」平时是普通按钮：\(wide?["idle"] ?? "")")
-        #expect(wide?["typed"] as? [Bool] == [false, true, false, false, false], "填了新路径的那一组才是主按钮：\(wide?["typed"] ?? "")")
+        #expect(wide?["typed"] as? [Bool] == [false, true, false, false, false, false], "填了新路径的那一组才是主按钮：\(wide?["typed"] ?? "")")
         #expect(narrow?["inspector"] as? Int == 280)
         #expect(narrow?["clipped"] as? [String] == [] && narrow?["outside"] as? Int == 0, "最窄时折行、不截断：\(narrow ?? [:])")
         #expect(harness.pageErrors == [])

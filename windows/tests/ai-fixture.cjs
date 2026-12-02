@@ -21,7 +21,7 @@ const input = readline.createInterface({ input: process.stdin });
 input.on('line', text => {
   const message = JSON.parse(text); record(message);
   if (args[0] === 'acp') {
-    // ACP（OpenCode、Oh My Pi、Kimi Code）：握手 → 开会话 → 这一轮（问一次权限，答了才改稿、说完）
+    // ACP（OpenCode、Oh My Pi、Kimi Code、Antigravity）：握手 → 开会话 → 这一轮（问一次权限，答了才改稿、说完）
     const reply = (id, result) => write({ jsonrpc: '2.0', id, result });
     const update = value => write({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'fixture-session', update: value } });
     const options = [{ id: 'model', category: 'model', type: 'select', currentValue: 'fixture/large', options: [{ value: 'fixture/large', name: 'Fixture Large' }] }];

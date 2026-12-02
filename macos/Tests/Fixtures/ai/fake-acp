@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""假的 ACP Agent：测试时代替本机的 OpenCode / Oh My Pi / Kimi Code（见 AIACPTests.swift）。
+"""假的 ACP Agent：测试时代替本机的 OpenCode / Oh My Pi / Kimi Code / Antigravity（见 AIACPTests.swift）。
 
-测试把它复制进一个临时目录（名字叫 opencode、omp 或 kimi），同目录里放回放脚本：
+测试把它复制进一个临时目录（名字叫 opencode、omp、kimi 或 agy），同目录里放回放脚本：
   script-<第几次调用>.jsonl，没有时用 script.jsonl。
   `<程序> --version`：打印版本。
   `<程序> acp`：在 stdio 上说 ACP（JSON-RPC，每行一条）：
@@ -9,7 +9,9 @@
     session/new → 新建一个会话（UUID），回答 { sessionId, configOptions }；同目录有 logged-out 文件时报 Authentication required；
     session/resume → 同目录 sessions/ 里有这个会话才回答，没有就报错；同目录有 resume-error 文件时照它的内容报错；
     session/load → 和 resume 一样，但先把「历史」重放一遍（一条 agent_message_chunk）；
-    session/set_config_option → 换模型（model）或推理强度（effort），记在会话里，回答新的 configOptions；值不在选单里报错；
+    session/set_config_option → 换模型（model）、推理强度（effort）或权限模式（mode），记在会话里，回答新的 configOptions；值不在选单里报错；
+      权限模式的选单：名字叫 agy 时像 Antigravity 的（default / accept-edits / auto / plan，开头是 default，续上的会话又回到 default），
+      别的是 build / plan；
     session/prompt → 回放脚本，放完回答 { stopReason: "end_turn" }；
     session/cancel（通知）→ 这一轮回答 { stopReason: "cancelled" }；
   读到 EOF（App 关上 stdin）才退出。
@@ -85,7 +87,8 @@ record = {
 # 可重入：信号处理函数（on_signal）跑在主线程里，主线程自己正拿着这把锁时来了信号，普通的锁会把自己卡死、进程永远不退出
 lock = threading.RLock()
 answered = threading.Condition(lock)
-state = {"session": None, "prompt": None, "done": False, "settings": {"model": "fake/large", "effort": "low"}}
+MODES = ["default", "accept-edits", "auto", "plan"] if NAME == "agy" else ["build", "plan"]
+state = {"session": None, "prompt": None, "done": False, "settings": {"model": "fake/large", "effort": "low", "mode": MODES[0]}}
 SCRIPT = []
 
 MODELS = [("fake/large", "Fake Large"), ("fake/mini", "Fake Mini"), ("fake/~odd name", "名字不合规的")]
@@ -100,8 +103,8 @@ EFFORTS = ["off", "low", "high"]
 def config_options():
     settings = state["settings"]
     return [
-        {"id": "mode", "name": "Mode", "category": "mode", "type": "select", "currentValue": "build",
-         "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]},
+        {"id": "mode", "name": "Mode", "category": "mode", "type": "select", "currentValue": settings.get("mode", MODES[0]),
+         "options": [{"value": value, "name": value.capitalize()} for value in MODES]},
         {"id": "model", "name": "Model", "category": "model", "type": "select", "currentValue": settings["model"],
          "options": [{"value": value, "name": name} for value, name in MODELS]},
         {"id": "effort", "name": "Effort", "category": "thought_level", "type": "select", "currentValue": settings["effort"],
@@ -301,13 +304,15 @@ for raw in sys.stdin:
         state["session"] = session
         record["mcpServers"] = params.get("mcpServers")
         state["settings"] = json.loads(saved)
+        if NAME == "agy":
+            state["settings"]["mode"] = MODES[0]
         if method == "session/load":
             send({"method": "session/update", "params": {"sessionId": session, "update": {
                 "sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "（重放的历史）"}}}})
         respond(message["id"], {"configOptions": config_options()})
     elif method == "session/set_config_option":
-        key = {"model": "model", "effort": "effort"}.get(params.get("configId"))
-        allowed = [value for value, _ in MODELS] if key == "model" else EFFORTS
+        key = {"model": "model", "effort": "effort", "mode": "mode"}.get(params.get("configId"))
+        allowed = {"model": [value for value, _ in MODELS], "effort": EFFORTS, "mode": MODES}.get(key, [])
         if key is None or params.get("value") not in allowed:
             respond(message["id"], error={"code": -32602, "message": f"Invalid value: {params.get('value')}"})
             continue
