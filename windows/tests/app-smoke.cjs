@@ -215,7 +215,13 @@ async function main() {
     await page.locator("#mcpCopyBtn").press("Enter");
     await page.waitForFunction(() => document.querySelector("#statusText").textContent.includes("已复制接入命令"));
     assert.equal(await application.evaluate(({ clipboard }) => clipboard.readText()), registration.command);
-    await page.locator("#mcpCopyCodexBtn").press("Enter");
+    await page.locator('[data-mcp-client="agy"]').press("Enter");
+    await page.locator("#mcpCopyBtn").press("Enter");
+    await page.waitForFunction(() => document.querySelector("#statusText").textContent.includes("已复制 Antigravity 接入命令"));
+    assert.equal(await application.evaluate(({ clipboard }) => clipboard.readText()), registration.agyCommand);
+    assert.match(registration.agyCommand, /^agy mcp add --env ELECTRON_RUN_AS_NODE=1 mediacraft -- /);
+    await page.locator('[data-mcp-client="codex"]').press("Enter");
+    await page.locator("#mcpCopyBtn").press("Enter");
     await page.waitForFunction(() => document.querySelector("#statusText").textContent.includes("已复制 Codex 配置"));
     assert.equal(await application.evaluate(({ clipboard }) => clipboard.readText()), registration.codexConfig);
     assert.match(registration.codexConfig, /\[mcp_servers\.mediacraft\]/);

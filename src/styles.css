@@ -6140,6 +6140,40 @@ body[data-layout-mode="article"] .card-only {
   align-self: flex-start;
 }
 
+.mcp-client-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--ui-track);
+}
+
+.mcp-client-tabs > button {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ui-text-2);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mcp-client-tabs > button:hover {
+  color: var(--ui-text);
+}
+
+.mcp-client-tabs > button[aria-pressed="true"] {
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
 .mcp-command {
   display: block;
   padding: 6px 8px;
@@ -6147,8 +6181,68 @@ body[data-layout-mode="article"] .card-only {
   background: color-mix(in srgb, var(--ui-text) 6%, transparent);
   color: var(--ui-text);
   font: 11px/1.45 var(--font-mono);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: all;
+}
+
+.mcp-command-hint {
+  margin-top: -2px;
+  font-size: 11px;
+}
+
+.mcp-refused-notice {
+  position: fixed;
+  top: 56px;
+  right: 14px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100vw - 28px);
+  padding: 4px 6px 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 40%, var(--ui-border));
+  border-radius: 999px;
+  background: var(--ui-panel);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+}
+
+.mcp-refused-notice[hidden] {
+  display: none;
+}
+
+.mcp-refused-open {
+  border: 0;
+  padding: 2px 4px;
+  background: transparent;
+  color: var(--ui-text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mcp-refused-open:hover {
+  color: var(--ui-accent-text);
+}
+
+.mcp-refused-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ui-text-3);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mcp-refused-dismiss:hover {
+  background: color-mix(in srgb, var(--ui-text) 8%, transparent);
+  color: var(--ui-text);
 }
 
 .mcp-log {

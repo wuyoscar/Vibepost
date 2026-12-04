@@ -480,18 +480,24 @@ struct MCPTests {
         #expect(harness.pageErrors == [])
     }
 
-    @Test("「允许外部 Agent 连接」默认是关的：刚装好时连进来被拒绝并说明怎么打开，设置里的开关没勾；打开之后照常")
+    @Test("「允许外部 Agent 连接」默认是关的：刚装好时连进来被拒绝并说明怎么打开，弹出非侵入提醒点开只跳到设置不自动开启；打开之后照常")
     func externalAgentsOffByDefault() async throws {
         let config = MCPConfiguration.temporary(allowExternalAgents: nil)
         let (harness, client) = try await Self.startWithoutHandshake(config)
         let status = try await harness.evaluate("return await mediacraft.mcp.status()") as? [String: Any]
         let refused = try await client.request("tools/list")
         client.close()
-        let checked = try await harness.evaluate("""
-            document.getElementById("aiButton").click();
-            ui.expand("AI 设置");
-            return document.getElementById("mcpEnabledInput").checked;
-        """) as? Bool
+        let noticeShown = try await harness.waitForPage("!document.getElementById('mcpRefusedNotice').hidden")
+        let jumped = try await harness.evaluate("""
+            document.getElementById("mcpRefusedOpenBtn").click();
+            return {
+              aiOpen: document.getElementById("aiButton").getAttribute("aria-pressed") === "true",
+              settingsOpen: document.getElementById("aiSettings").open,
+              checked: document.getElementById("mcpEnabledInput").checked,
+              noticeHidden: document.getElementById("mcpRefusedNotice").hidden,
+              enabled: (await mediacraft.mcp.status()).enabled,
+            };
+        """) as? [String: Any]
         _ = try await harness.evaluate("await mediacraft.mcp.setEnabled(true)")
         let again = MCPTestClient(socketPath: config.socketPath)
         _ = try await again.initialize()
@@ -501,7 +507,11 @@ struct MCPTests {
         #expect(status?["enabled"] as? Bool == false)
         let message = (refused["error"] as? [String: Any])?["message"] as? String ?? ""
         #expect(message.contains("没有打开「允许外部 Agent 连接」") && message.contains("AI 助手 › 设置"), "\(message)")
-        #expect(checked == false)
+        #expect(noticeShown, "开关关闭时同一用户试连应弹出非侵入提醒")
+        #expect(jumped?["aiOpen"] as? Bool == true)
+        #expect(jumped?["settingsOpen"] as? Bool == true)
+        #expect(jumped?["checked"] as? Bool == false && jumped?["enabled"] as? Bool == false, "点提醒只跳到设置，绝不自动开启")
+        #expect(jumped?["noticeHidden"] as? Bool == true)
         #expect(!allowed.isError)
         #expect(harness.pageErrors == [])
     }
@@ -521,12 +531,39 @@ struct MCPTests {
             };
             ui.click("复制接入命令");
             await new Promise((resolve) => setTimeout(resolve, 200));
+            return shown;
+        """) as? [String: Any]
+        let copied = harness.clipboard.text
+        let agyTab = try await harness.evaluate("""
+            document.querySelector('[data-mcp-client="agy"]').click();
+            const shown = {
+              command: document.getElementById("mcpCommand").textContent,
+              hint: document.getElementById("mcpCommandHint").textContent,
+            };
+            document.getElementById("mcpCopyBtn").click();
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            return shown;
+        """) as? [String: Any]
+        let copiedAgy = harness.clipboard.text
+        let codexTab = try await harness.evaluate("""
+            document.querySelector('[data-mcp-client="codex"]').click();
+            const shown = document.getElementById("mcpCommand").textContent;
+            document.getElementById("mcpCopyBtn").click();
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            return shown;
+        """) as? String
+        let copiedCodex = harness.clipboard.text
+        let jsonTab = try await harness.evaluate("""
+            document.querySelector('[data-mcp-client="json"]').click();
+            const shown = document.getElementById("mcpCommand").textContent;
+            document.getElementById("mcpCopyBtn").click();
+            await new Promise((resolve) => setTimeout(resolve, 200));
             ui.click("允许外部 Agent 连接");
             const deadline = Date.now() + 5000;
             while ((await mediacraft.mcp.status()).enabled && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
-            return { ...shown, status: await mediacraft.mcp.status() };
+            return { shown, status: await mediacraft.mcp.status() };
         """) as? [String: Any]
-        let copied = harness.clipboard.text
+        let copiedJson = harness.clipboard.text
         let dropped = try await harness.waitForPage("document.getElementById('mcpIndicator').hidden")
         let refused = try await client.call("list_drafts")
         let fresh = MCPTestClient(socketPath: config.socketPath)
@@ -544,12 +581,24 @@ struct MCPTests {
         let allowed = try await again.call("list_drafts")
         await Self.finish(reopened, again, config)
 
-        let command = "claude mcp add mediacraft -- \"/Applications/MediaCraft.app/Contents/MacOS/mediacraft-mcp\""
+        let serverPath = "/Applications/MediaCraft.app/Contents/MacOS/mediacraft-mcp"
+        let command = "claude mcp add mediacraft -- \"\(serverPath)\""
+        let agyCommand = "agy mcp add mediacraft -- \"\(serverPath)\""
+        let codexCommand = "codex mcp add mediacraft -- \"\(serverPath)\""
+        let finalStatus = jsonTab?["status"] as? [String: Any]
         #expect(!first.isError)
         #expect(settings?["visible"] as? Bool == true && settings?["checked"] as? Bool == true)
         #expect(settings?["command"] as? String == command)
         #expect(copied == command, "「复制接入命令」把命令放进剪贴板")
-        #expect((settings?["status"] as? [String: Any])?["enabled"] as? Bool == false)
+        #expect(agyTab?["command"] as? String == agyCommand)
+        #expect((agyTab?["hint"] as? String ?? "").contains("~/.gemini/config/mcp_config.json"))
+        #expect(copiedAgy == agyCommand)
+        #expect(codexTab == codexCommand && copiedCodex == codexCommand)
+        #expect((jsonTab?["shown"] as? String ?? "").contains("\"mcpServers\"") && copiedJson == jsonTab?["shown"] as? String)
+        #expect(finalStatus?["enabled"] as? Bool == false)
+        #expect(finalStatus?["agyCommand"] as? String == agyCommand)
+        #expect(finalStatus?["codexCommand"] as? String == codexCommand)
+        #expect((((finalStatus?["mcpConfig"] as? [String: Any])?["mcpServers"] as? [String: Any])?["mediacraft"] as? [String: Any])?["command"] as? String == serverPath)
         #expect(dropped, "关掉时断开已连着的")
         #expect(refused.isError && refused.text.contains("没有打开「允许外部 Agent 连接」"), "\(refused.text)")
         #expect(((freshList["error"] as? [String: Any])?["message"] as? String ?? "").contains("没有打开「允许外部 Agent 连接」"))
@@ -568,6 +617,7 @@ struct MCPTests {
         let list = try await client.request("tools/list")
         let call = try await client.call("list_drafts")
         let status = try await harness.evaluate("return await mediacraft.mcp.status()") as? [String: Any]
+        let noticeHidden = try await harness.evaluate("return document.getElementById('mcpRefusedNotice').hidden") as? Bool
         let permissions = try FileManager.default.attributesOfItem(atPath: config.socketPath)[.posixPermissions] as? Int
         await Self.finish(harness, client, config)
 
@@ -576,6 +626,7 @@ struct MCPTests {
         #expect((error?["message"] as? String ?? "").contains("只允许这台 Mac 上的当前用户"))
         #expect(call.isError && call.text.contains("只允许这台 Mac 上的当前用户"))
         #expect(status?["clients"] as? Int == 0)
+        #expect(noticeHidden == true, "非当前用户连接被拒不弹开关提醒")
         #expect(permissions == 0o600, "套接字只有自己能读写")
         #expect(harness.pageErrors == [])
     }

@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
+const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const net = require('node:net');
@@ -20,7 +21,10 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 async function fixture(t, dispatch = async request => ({ result: request.method === 'manual/get' ? { text: '实际页面操作手册' } : { content: [{ type: 'text', text: request.params.name || 'ok' }] } })) {
   await fs.mkdir(scratch, { recursive: true });
   const directory = await fs.mkdtemp(path.join(scratch, 'case-'));
-  const socketPath = process.platform === 'win32' ? `\\\\.\\pipe\\mediacraft-test-${crypto.randomUUID()}` : path.join(directory, 'test.sock');
+  const candidateSocket = path.join(directory, 'test.sock');
+  const socketPath = process.platform === 'win32'
+    ? `\\\\.\\pipe\\mediacraft-test-${crypto.randomUUID()}`
+    : Buffer.byteLength(candidateSocket) < 95 ? candidateSocket : path.join(os.tmpdir(), `mc-${crypto.randomUUID().slice(0, 8)}.sock`);
   const events = [];
   const service = new McpService({ dataDir: directory, socketPath, dispatch, emit: event => events.push(event), executable: process.execPath });
   t.after(async () => {
@@ -78,13 +82,15 @@ test('real stdio negotiates all Swift versions, modern complete results, errors,
   assert.equal((await client.request('tools/call', { ...modern, name: 'get_manual' })).result.resultType, 'complete');
   assert.equal(service.status().clients, 1); assert.ok(service.status().command.includes('ELECTRON_RUN_AS_NODE=1'));
   assert.match(service.status().command, /^claude mcp add mediacraft --transport stdio --env ELECTRON_RUN_AS_NODE=1 -- /);
+  assert.match(service.status().agyCommand, /^agy mcp add --env ELECTRON_RUN_AS_NODE=1 mediacraft -- /);
+  assert.deepEqual(service.status().mcpConfig, service.status().claudeConfig);
   assert.ok(service.status().claudeConfig.mcpServers.mediacraft.args.includes(directory));
   assert.match(service.status().codexConfig, /\[mcp_servers\.mediacraft\]/);
   client.child.stdin.end(); await once(client.child, 'exit'); assert.equal(client.child.exitCode, 0); assert.equal(client.errors(), '');
 });
 
 test('authentication, default-off persistence, disable disconnect, and exclusive endpoint ownership', async t => {
-  const { service, directory, socketPath } = await fixture(t);
+  const { service, directory, socketPath, events } = await fixture(t);
   if (process.platform === 'win32') {
     const tokenPath = service.tokenFile.replace(/'/g, "''");
     const script = `$sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$acl=[System.IO.File]::GetAccessControl('${tokenPath}');[Console]::WriteLine((@{protected=$acl.AreAccessRulesProtected;identities=@($acl.Access|ForEach-Object{$_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value});sid=$sid}|ConvertTo-Json -Compress))`;
@@ -102,8 +108,12 @@ test('authentication, default-off persistence, disable disconnect, and exclusive
   const unauth = net.createConnection(socketPath); const reader = new LineReader(unauth);
   await once(unauth, 'connect'); unauth.write(JSON.stringify({ auth: '汉'.repeat(64) }) + '\n');
   assert.match((await reader.next(5000)).error, /认证失败/);
+  assert.equal(events.filter(event => event.type === 'refused').length, 0, 'failed auth must not emit refused event');
   const link = new AppLink({ dataDir: directory, launch: () => { throw new Error('must not launch disabled App'); } }); t.after(() => link.close());
   await assert.rejects(link.call('tools/list', {}), /允许外部 Agent 连接/);
+  assert.deepEqual(events.filter(event => event.type === 'refused'), [{ type: 'refused', reason: 'disabled' }]);
+  await assert.rejects(link.call('tools/list', {}), /允许外部 Agent 连接/);
+  assert.equal(events.filter(event => event.type === 'refused').length, 1, 'refused events are rate-limited');
   await service.setEnabled(true); await link.call('tools/list', {}); assert.equal(service.status().clients, 1);
   const rival = new McpService({ dataDir: directory, socketPath, dispatch: async () => ({ result: {} }) }); t.after(() => rival.dispose());
   assert.equal((await rival.start()).available, false);

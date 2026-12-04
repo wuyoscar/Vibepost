@@ -114,7 +114,7 @@ npm install -g @openai/codex               # 装好后运行一次 codex login
 
 ## 接上你自己的 Agent
 
-除了 App 里的 AI 助手，终端里的 Claude Code、Codex，还有 Claude Desktop、Cursor 或你自己写的程序，都能经 MCP 连进来：新建稿子、写内容、排版、出图、导出。
+除了 App 里的 AI 助手，终端里的 Claude Code、Antigravity（AGY）、Codex，还有 Claude Desktop、Cursor 或你自己写的程序，都能经 MCP 连进来：新建稿子、写内容、排版、出图、导出。
 
 ![左边是终端里的 Codex 在调用 Vibepost 的工具，右边是它排出来的稿子](docs/screenshots/mcp.jpg)
 
@@ -122,6 +122,7 @@ npm install -g @openai/codex               # 装好后运行一次 codex login
 
 ```sh
 claude mcp add mediacraft -- "/Applications/Vibepost.app/Contents/MacOS/mediacraft-mcp"
+agy mcp add mediacraft -- "/Applications/Vibepost.app/Contents/MacOS/mediacraft-mcp"
 codex mcp add mediacraft -- "/Applications/Vibepost.app/Contents/MacOS/mediacraft-mcp"
 ```
 

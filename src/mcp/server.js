@@ -33,6 +33,7 @@
   const windows = root.MediaCraftNative?.windows ?? null;
   const listeners = new Set();
   let status = { available: false, enabled: false, clients: 0, command: null };
+  let refused = null;
   // 外部 Agent 的操作：{ id, text, draftId, at, undone }，旧的在前；undoers：操作 id → undo()
   let log = [];
   const undoers = new Map();
@@ -153,11 +154,21 @@
       enabled: Boolean(next.enabled),
       clients: Number(next.clients) || 0,
       command: next.command ?? null,
+      ...(next.agyCommand ? { agyCommand: next.agyCommand } : {}),
+      ...(next.codexCommand ? { codexCommand: next.codexCommand } : {}),
+      ...(next.mcpConfig ? { mcpConfig: next.mcpConfig } : {}),
       ...(next.claudeConfig ? { claudeConfig: next.claudeConfig } : {}),
       ...(next.codexConfig ? { codexConfig: next.codexConfig } : {}),
     };
+    if (status.enabled) refused = null;
     emit();
     return { ...status };
+  }
+
+  function dismissRefused() {
+    if (!refused) return;
+    refused = null;
+    emit();
   }
 
   async function refresh() {
@@ -184,6 +195,10 @@
 
   native?.onEvent((event) => {
     if (event?.type === "clients") setStatus({ ...status, clients: event.count });
+    else if (event?.type === "refused" && !status.enabled) {
+      refused = { reason: event.reason || "disabled", at: Date.now() };
+      emit();
+    }
   });
   void refresh().catch(() => undefined);
 
@@ -195,6 +210,8 @@
       return () => listeners.delete(listener);
     },
     status: () => ({ ...status }),
+    refused: () => (refused ? { ...refused } : null),
+    dismissRefused,
     log: () => log.map(view),
     // mediacraft.mcp（App API）
     api: {

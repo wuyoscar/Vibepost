@@ -150,6 +150,12 @@
         </div>
       </header>
 
+      <!-- 外部 Agent 尝试连接但开关关闭时的非侵入提示（src/mcp/panel.js）：只跳转打开设置，不自动开启 -->
+      <div id="mcpRefusedNotice" class="mcp-refused-notice" role="status" aria-live="polite" hidden>
+        <button id="mcpRefusedOpenBtn" class="mcp-refused-open" type="button">外部 Agent 尝试连接（已拦截）· 去打开</button>
+        <button id="mcpRefusedDismissBtn" class="mcp-refused-dismiss" type="button" aria-label="关闭提醒" title="关闭提醒">×</button>
+      </div>
+
       <main class="workspace">
         <aside id="draftsDrawer" class="drawer" aria-label="稿件">
           <div class="drawer-head">
@@ -853,15 +859,22 @@
                       <p id="writingManualError" class="ai-settings-error" role="alert" hidden></p>
                       <button id="writingManualFolderBtn" class="pill-button" type="button" title="在 Finder 里打开写作手册的文件夹" hidden>打开文件夹</button>
                     </div>
-                    <!-- 外部 Agent（MCP）：终端里的 Claude Code 等经 mediacraft-mcp 操作 App（src/mcp/panel.js）；只在 App 里有 -->
+                    <!-- 外部 Agent（MCP）：终端里的 Claude Code、Antigravity、Codex 等经 mediacraft-mcp 操作 App（src/mcp/panel.js）；只在 App 里有 -->
                     <div id="mcpSettings" class="mcp-settings" role="group" aria-labelledby="mcpSettingsTitle" hidden>
                       <h2 id="mcpSettingsTitle" class="section-label">外部 Agent（MCP）</h2>
                       <label class="check-row">
                         <input id="mcpEnabledInput" type="checkbox" role="switch" />
                         <span>允许外部 Agent 连接<small id="mcpSettingsState"></small></span>
                       </label>
-                      <p class="section-note">终端里的 Claude Code 等 Agent 能新建稿子、写正文、换主题、出图、导出；发送到 iPhone 时隔空投送由你选设备。每一步都能 ⌘Z 撤销。</p>
+                      <p class="section-note">Claude Code、Antigravity、Codex 等 Agent 能新建稿子、写正文、换主题、出图、导出；发送到手机由你确认。每一步都能撤销。</p>
+                      <div id="mcpClientTabs" class="mcp-client-tabs" role="group" aria-label="外部 Agent 客户端">
+                        <button type="button" data-mcp-client="claude" aria-pressed="true">Claude Code</button>
+                        <button type="button" data-mcp-client="agy" aria-pressed="false">Antigravity</button>
+                        <button type="button" data-mcp-client="codex" aria-pressed="false">Codex</button>
+                        <button type="button" data-mcp-client="json" aria-pressed="false">JSON 配置</button>
+                      </div>
                       <code id="mcpCommand" class="mcp-command"></code>
+                      <p id="mcpCommandHint" class="section-note mcp-command-hint"></p>
                       <button id="mcpCopyBtn" class="pill-button" type="button" title="在终端里运行这行，把 Vibepost 登记为 Claude Code 的 MCP 服务">
                         <svg class="icon icon-small" aria-hidden="true"><use href="#i-copy" /></svg>
                         <span>复制接入命令</span>
