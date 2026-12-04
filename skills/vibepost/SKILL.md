@@ -1,13 +1,16 @@
 ---
 name: vibepost
-description: 用 Vibepost（用户 Mac 上的排版 App，经 MCP 服务 mcp__mediacraft__*）把一个选题做成小红书图文卡片或长文长图：调研 → 在 Vibepost 里写稿 → 挑主题 → 出图逐页检查 → 发送到 iPhone。用户说「做一篇小红书」「排成卡片」「用 Vibepost 排版」「写好发到我手机」「调研一下 X 然后出图」时用它。需要先登记 MCP 服务（docs/mcp.md）。
+description: 用 Vibepost（用户 Mac 上的排版 App，经 MCP 服务：Claude Code 里为 mcp__mediacraft__*，Antigravity 里为 mcp_mediacraft_*）把一个选题做成小红书图文卡片或长文长图：调研 → 在 Vibepost 里写稿 → 挑主题 → 出图逐页检查 → 发送到 iPhone。用户说「做一篇小红书」「排成卡片」「用 Vibepost 排版」「写好发到我手机」「调研一下 X 然后出图」时用它。需要先登记 MCP 服务（docs/mcp.md）。
 ---
 
 # 用 Vibepost 做一篇小红书
 
 目标：你收集信息、写稿、在 Vibepost 里排好版并逐页检查；用户只在 App 里看一眼、改几个字、点发送。
-Vibepost 的工具都以 `mcp__mediacraft__` 开头；没有这些工具时，告诉用户先在终端运行一次
-`claude mcp add mediacraft -- "/Applications/Vibepost.app/Contents/MacOS/mediacraft-mcp"`（App 里 AI 助手 › 设置 ›「复制接入命令」有同样的一行），并在同一处打开「允许外部 Agent 连接」（默认是关的），再开一个新会话。
+Vibepost 的工具在 Claude Code 里以 `mcp__mediacraft__` 开头，在 Antigravity 里以 `mcp_mediacraft_` 开头；没有这些工具时，告诉用户先在终端运行一次对应命令（App 里 AI 助手 › 设置 › 外部 Agent（MCP）有各客户端的「复制接入命令」）：
+- Claude Code：`claude mcp add mediacraft -- "/Applications/Vibepost.app/Contents/MacOS/mediacraft-mcp"`
+- Antigravity：`agy mcp add mediacraft -- "/Applications/Vibepost.app/Contents/MacOS/mediacraft-mcp"`
+
+并在同一处打开「允许外部 Agent 连接」（默认是关的），再开一个新会话。
 
 工具改的是 App 里正在编辑的稿子，用户眼前马上变，每一步都能 ⌘Z 撤销，也列在 AI 助手的「外部 Agent 的操作」里。
 
@@ -38,13 +41,15 @@ Vibepost 的工具都以 `mcp__mediacraft__` 开头；没有这些工具时，�
 
 ## 3. 挑样式（set_theme / apply_palette / set_style）
 
-- 主题（`set_theme`，id 或中文名）决定卡片结构与配色，12 个分三组。简洁：备忘 `notes`（干净的随手记、黄色小签，默认）、纯白 `plain`（白底黑线、极简）、纯黑 `ink`（黑底白线）、报刊 `press`（黑白的报纸感，宋体与双线）；柔和：清新 `fresh`（奶油白底、圆角白卡片、粉与薄荷的小点缀）、手帐 `journal`（文楷、薄荷胶带）、柔光 `glow`（淡紫渐变）、陶土 `clay`（淡蜜桃纸、衬线标题）；有态度：杂志 `editorial`（淡天蓝纸、全衬线、居中刊头）、书卷 `scroll`（宣纸米底、宋体报头、朱砂一点）、撞色 `poster`（柠檬黄封面、黑色页眉条）、电光 `neon`（深蓝底、一抹电蓝、等宽标签）。选题建议：干货清单选备忘 / 纯白，生活、好物、日常选清新，生活随笔、旅行选手帐 / 柔光 / 陶土，观点长文选杂志，读书、观点、养生选书卷，新闻、评论选报刊，数码、游戏、运动选电光，要抓眼球选撞色，夜读选纯黑。
+- 主题（`set_theme`，id 或中文名）决定卡片结构与配色，16 个分四组。简洁：备忘 `notes`（干净的随手记、黄色小签，默认）、纯白 `plain`（白底黑线、极简）、纯黑 `ink`（黑底白线）、报刊 `press`（黑白的报纸感，宋体与双线）；柔和：清新 `fresh`（奶油白底、圆角白卡片、粉与薄荷的小点缀）、手帐 `journal`（文楷、薄荷胶带）、柔光 `glow`（淡紫渐变）、陶土 `clay`（淡蜜桃纸、衬线标题）；有态度：杂志 `editorial`（淡天蓝纸、全衬线、居中刊头）、书卷 `scroll`（宣纸米底、宋体报头、朱砂一点）、撞色 `poster`（柠檬黄封面、黑色页眉条）、电光 `neon`（深蓝底、一抹电蓝、等宽标签）；刊物：网格 `swiss`（瑞士网格、暖灰纸、朱红标尺与底置副标题）、学术 `scholar`（研究论文、象牙白、学术蓝与三线表）、亚麻 `linen`（独立画册、亚麻纸、细线画框封面）、暗板 `slate`（低眩光石板深色、衬线大标题、翡翠绿点缀）。选题建议：干货清单选备忘 / 纯白，生活、好物、日常选清新，生活随笔、旅行选手帐 / 柔光 / 陶土，观点长文选杂志，读书、观点、养生选书卷，新闻、评论选报刊，数码、游戏、运动选电光，要抓眼球选撞色，夜读选纯黑，产品拆解、设计/工程复盘选网格，论文解读、技术调研、数据报告选学术，策展、摄影、书评与品牌故事选亚麻，深夜长文、代码与AI思考笔记选暗板。
 - 想换颜色不换结构用 `apply_palette`（`list_palettes` 看配色库，或给三五个色值）；字号、行距、段距（`blockGap`，块之间太空就调小，别用空行或多余的分页撑开）、字体用 `set_style`。别每样都调：主题默认值通常就好。
 - 长文（公众号式一整张长图）用 `set_mode` 切到 `article`。
 
-## 4. 出图检查（get_pages / render_pages，必做）
+## 4. 出图检查（update_draft / fit_pages / render_pages，必做）
 
-- `get_pages` 列出每页放了哪些块、正文区用了多少和这一页的问题（⚠ 只有标题、太空、偏挤、溢出）；`render_pages` 附每页的 PNG。逐页看：
+- `update_draft` 现在会直接返回每页正文区填充率与 ⚠ 问题（只有标题、太空、偏挤、溢出）；想单看分页细节时用 `get_pages`。
+- 遇到轻微溢出或孤页，先用 `fit_pages` 一步自动微调版式（按优先级收紧段距、行距、缩小溢出页图片宽度，可选 `targetPages` 与 `allowFontShrink`，一步可撤销），比反复手调 `set_style` / `resize_image` 更快更稳。
+- 调完后用 `render_pages` 附每页 PNG 做最终视觉检查，逐页看：
   - 一个要点被拆到两页（「转下页」）、页底只剩一个标题、某页只有一两行：在要点之间 `insert_page_break`，或 `move_section` 调顺序，或删减文字后 `update_draft`。
   - 页数太多（> 9）：压缩文字，而不是缩小字号。
   - 图片太高挤掉文字：`resize_image`（`widthPercent`）或 `crop_image`（`aspect: "3:4"`）。
