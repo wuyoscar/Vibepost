@@ -280,6 +280,7 @@ Agent（MCP 客户端）──stdio（JSON-RPC）── mediacraft-mcp ──Uni
 | `import_images` | 按本机绝对路径插图，插在某一块之前或之后（都不给插在末尾），每张一行 |
 | `insert_image` ★ / `move_image` ★ / `resize_image` ★ / `crop_image` ★ | 把素材里的图插回正文 / 挪图 / 大小与对齐 / 裁剪 |
 | `get_pages` ★ | 每页放了哪些块、正文区用了多少、怎么换的页，以及这一页的问题（⚠ 只有标题、太空、偏挤、溢出） |
+| `fit_pages` ★ | 自动微调版式参数（段距 `blockGap`、行距 `lineHeight`、溢出页图片宽度 `widthPercent`，可选 `allowFontShrink` 微调字号），一步可撤销消除轻微溢出与孤页并返回最新分页摘要 |
 | `render_pages` | 同上，并附每页卡片的 PNG（MCP 的 image 内容，默认 540 像素宽，一次最多 9 页） |
 | `export` | 导出 `zip` / `png`（第几页）/ `long`（长文长图）到指定文件夹，返回写下的路径 |
 | `send_to_iphone` | 按页序交给隔空投送（人选设备），小红书正文进剪贴板（空着时不动） |

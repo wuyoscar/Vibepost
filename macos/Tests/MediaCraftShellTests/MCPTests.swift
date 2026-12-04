@@ -13,7 +13,7 @@ struct MCPTests {
         "set_theme", "set_style", "set_mode", "list_palettes", "apply_palette",
         "insert_page_break", "remove_page_break", "move_section", "restyle_block", "insert_section", "set_card_css",
         "import_images", "insert_image", "move_image", "resize_image", "crop_image",
-        "get_pages", "render_pages", "export", "send_to_iphone",
+        "get_pages", "fit_pages", "render_pages", "export", "send_to_iphone",
     ]
     static let modern: [String: Any] = [
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
