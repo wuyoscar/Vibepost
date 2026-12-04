@@ -94,6 +94,30 @@
         + `<span class="mc-sign">${name(context)}</span></span><span class="mc-scroll-rule"></span></div>`,
       foot: (page) => (page.kind === "cover" ? "" : `<span class="mc-folio">第 ${page.index + 1} 页 / 共 ${page.total} 页</span>`),
     },
+    swiss: {
+      // 瑞士网格：粗红顶线 + 左对齐大写署名（内页用竖条替头像）+ 右对齐 01 / 08
+      head: (page, context) => `<div class="mc-swiss-head">${first(page) ? avatar(context) : `<span class="mc-swiss-bar"></span>`}`
+        + `<span class="mc-sign">${upper(context)}</span><span class="mc-count">${counter(page)}</span></div>`,
+      foot: () => "",
+    },
+    scholar: {
+      // 学术简报：等宽页眉署名 + P.01 / 08 页码，下面一条发丝线
+      head: (page, context) => `<div class="mc-scholar-head">${first(page) ? avatar(context) : ""}`
+        + `<span class="mc-sign">${name(context)}</span><span class="mc-count">P.${counter(page)}</span></div>`,
+      foot: () => "",
+    },
+    linen: {
+      // 亚麻画册：居中细间距大写署名（第一页带小头像），底部居中页码 — 02 —（封面不标）
+      head: (page, context) => `<div class="mc-linen-head">${first(page) ? avatar(context) : ""}`
+        + `<span class="mc-sign">${upper(context)}</span></div>`,
+      foot: (page) => (page.kind === "cover" ? "" : `<span class="mc-folio">— ${pad2(page.index + 1)} —</span>`),
+    },
+    slate: {
+      // 暗板：安静的等宽页眉（内页一个强调色小圆点）+ 01 / 08
+      head: (page, context) => `<div class="mc-slate-head">${first(page) ? avatar(context) : `<span class="mc-slate-dot"></span>`}`
+        + `<span class="mc-sign">${name(context)}</span><span class="mc-count">${counter(page)}</span></div>`,
+      foot: () => "",
+    },
   };
 
   // 封面这一页用结构另写的 cover（有的话），否则和第一页一样

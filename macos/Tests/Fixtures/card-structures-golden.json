@@ -264,6 +264,49 @@
     ],
     "structure" : "journal"
   },
+  "linen" : {
+    "pageCount" : 5,
+    "pages" : [
+      {
+        "bounds" : [
+          84,
+          156,
+          780,
+          1020
+        ],
+        "dropTargets" : [
+          "block y 156 h 79 src 2-15",
+          "text-line y 278 h 235 src 17-81",
+          "text-line y 587 h 115 src 83-109"
+        ],
+        "imageHits" : [
+
+        ],
+        "sha256" : "0b375bdd7f5d589466b342f2c1307ef8ceadb35ed1e9df953738fa073fc00e46"
+      },
+      {
+        "bounds" : [
+          84,
+          156,
+          780,
+          1020
+        ],
+        "dropTargets" : [
+          "block y 156 h 62 src 114-124",
+          "text-line y 253 h 63 src 126-138",
+          "text-line y 322 h 63 src 139-151",
+          "text-line y 391 h 63 src 152-161",
+          "text-line y 496 h 172 src 163-228",
+          "block single.png y 712 h 306 src 230-263"
+        ],
+        "imageHits" : [
+          "single.png 228,712 408x306 base 696 max 696 resize 696 src 230-263"
+        ],
+        "sha256" : "ddba3805de84f02bf9ab65fa342b378e4032b72e6601b249b49d38195c4bcaf3"
+      }
+    ],
+    "structure" : "linen"
+  },
   "neon" : {
     "pageCount" : 4,
     "pages" : [
@@ -487,6 +530,49 @@
     ],
     "structure" : "scroll"
   },
+  "scholar" : {
+    "pageCount" : 4,
+    "pages" : [
+      {
+        "bounds" : [
+          76,
+          152,
+          788,
+          1052
+        ],
+        "dropTargets" : [
+          "block y 152 h 77 src 2-15",
+          "text-line y 273 h 233 src 17-81",
+          "text-line y 575 h 107 src 83-109"
+        ],
+        "imageHits" : [
+
+        ],
+        "sha256" : "0a0e4bd648fddd78c417d3c584e73658c1d4181ce14c85dd3861fee2a6ece6f2"
+      },
+      {
+        "bounds" : [
+          76,
+          152,
+          788,
+          1052
+        ],
+        "dropTargets" : [
+          "block y 152 h 70 src 114-124",
+          "text-line y 257 h 63 src 126-138",
+          "text-line y 326 h 63 src 139-151",
+          "text-line y 395 h 63 src 152-161",
+          "text-line y 501 h 170 src 163-228",
+          "block single.png y 717 h 333 src 230-263"
+        ],
+        "imageHits" : [
+          "single.png 210,717 444x333 base 712 max 712 resize 712 src 230-263"
+        ],
+        "sha256" : "ce3e73b5d70a1334479b913e28652ddecd917cf9f7f3741a4b6588aaddd556ff"
+      }
+    ],
+    "structure" : "scholar"
+  },
   "scroll" : {
     "pageCount" : 4,
     "pages" : [
@@ -531,5 +617,93 @@
       }
     ],
     "structure" : "scroll"
+  },
+  "slate" : {
+    "pageCount" : 4,
+    "pages" : [
+      {
+        "bounds" : [
+          76,
+          158,
+          788,
+          1052
+        ],
+        "dropTargets" : [
+          "block y 158 h 79 src 2-15",
+          "text-line y 283 h 230 src 17-81",
+          "text-line y 585 h 104 src 83-109",
+          "block y 751 h 61 src 114-124",
+          "text-line y 846 h 63 src 126-138",
+          "text-line y 915 h 63 src 139-151",
+          "text-line y 984 h 63 src 152-161"
+        ],
+        "imageHits" : [
+
+        ],
+        "sha256" : "fc90152c1350c415ed48fa7d1038143c6c8f65f074936e4ade1ff1ad189f07d3"
+      },
+      {
+        "bounds" : [
+          76,
+          158,
+          788,
+          1052
+        ],
+        "dropTargets" : [
+          "text-line y 169 h 167 src 163-228",
+          "block single.png y 384 h 427 src 230-263",
+          "block y 845 h 61 src 268-278",
+          "text-line y 952 h 41 src 280-393"
+        ],
+        "imageHits" : [
+          "single.png 147,384 570x427 base 712 max 712 resize 712 src 230-263"
+        ],
+        "sha256" : "6ca8bf447004bf7e8d12f7d033d7ea49a41685fbec39f6f216ce374e346549d3"
+      }
+    ],
+    "structure" : "slate"
+  },
+  "swiss" : {
+    "pageCount" : 4,
+    "pages" : [
+      {
+        "bounds" : [
+          72,
+          164,
+          792,
+          1056
+        ],
+        "dropTargets" : [
+          "block y 164 h 158 src 2-15",
+          "text-line y 366 h 233 src 17-81",
+          "text-line y 656 h 107 src 83-109"
+        ],
+        "imageHits" : [
+
+        ],
+        "sha256" : "315771b12e7dc813efb4570ab5c7359f4de364b9a519d870060463862e78a613"
+      },
+      {
+        "bounds" : [
+          72,
+          164,
+          792,
+          1056
+        ],
+        "dropTargets" : [
+          "block y 164 h 75 src 114-124",
+          "text-line y 274 h 63 src 126-138",
+          "text-line y 343 h 63 src 139-151",
+          "text-line y 412 h 63 src 152-161",
+          "text-line y 518 h 170 src 163-228",
+          "block single.png y 734 h 320 src 230-263"
+        ],
+        "imageHits" : [
+          "single.png 219,734 427x320 base 720 max 720 resize 720 src 230-263"
+        ],
+        "sha256" : "e3fb648ce6f49e8fcfc69194a8e0796bbaa291785040ca2a818b708e05e20cdf"
+      }
+    ],
+    "structure" : "swiss"
   }
 }

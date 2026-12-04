@@ -6,7 +6,7 @@ import WebKit
 /// 看主题用的一套图（不是断言）：`THEME_REVIEW_DIR=目录 macos/run-tests.sh --filter ThemeReview` 时，
 /// 用说明书素材里的三张照片排一篇旅行笔记，按每个主题（`THEME_REVIEW_THEMES=id,id` 可只出几个）存封面（有底图、没底图）、
 /// 前两张正文页与结尾页的 PNG：`<主题>-<序号>-<页>.png`；README 的几张截图也在这里出，主题总览 `themes.png`
-/// 是 12 个主题的封面按面板的三组拼成的 4×3（设 `MEDIACRAFT_SCREENSHOTS` 也出它）。没设目录时跳过。
+/// 是 16 个主题的封面按面板的四组拼成的 4×4（设 `MEDIACRAFT_SCREENSHOTS` 也出它）。没设目录时跳过。
 @MainActor
 struct ThemeReviewTests {
     static let markdown = """
@@ -158,7 +158,7 @@ struct ThemeReviewTests {
     """
 
     @Test(
-        "README 的主题总览：12 个主题下同一篇稿子带底图的封面，按面板的三组拼成 4×3、每张下面是主题名（themes.png）",
+        "README 的主题总览：16 个主题下同一篇稿子带底图的封面，按面板的四组拼成 4×4、每张下面是主题名（themes.png）",
         .enabled(if: ProcessInfo.processInfo.environment["THEME_REVIEW_DIR"] != nil || ProcessInfo.processInfo.environment["MEDIACRAFT_SCREENSHOTS"] != nil)
     )
     func exportThemesSheet() async throws {
@@ -168,7 +168,7 @@ struct ThemeReviewTests {
         let harness = ShellHarness(onboarding: false)
         try await harness.load()
         let all = try await harness.evaluate("return (await window.mediacraft.themes.list()).map((theme) => theme.id)") as? [String] ?? []
-        #expect(all.count == ThemeTests.ids.count, "12 个主题都拼进去")
+        #expect(all.count == ThemeTests.ids.count, "16 个主题都拼进去")
         for themeId in all {
             _ = try await harness.evaluate(Self.script, arguments: ["themeId": themeId, "markdown": Self.markdown])
         }
