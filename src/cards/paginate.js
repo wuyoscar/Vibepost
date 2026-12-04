@@ -16,6 +16,7 @@
   });
   const MIN_IMAGE_SHARE = 0.35; // 剩下的高度不到正文区的这么多，图片就挪到下一页，不硬塞
   const MIN_IMAGE_HEIGHT = 160;
+  const MIN_PAGE_SHRINK_SCALE = 0.65; // 页内已有图片时，为了让后面的块不溢出而按比例缩小的下限
 
   const overflows = (body) => body.scrollHeight > body.clientHeight + EPSILON;
   const bottomOf = (body) => body.getBoundingClientRect().top + body.clientHeight;
@@ -175,6 +176,51 @@
     return !overflows(body);
   }
 
+  // 后面放进来的块溢出时，若这一页同一节里前面已经有图片，按比例把这些图缩小一点（不低于 MIN_PAGE_SHRINK_SCALE 且不低于 MIN_IMAGE_HEIGHT）再试一次
+  function shrinkPageImages(body, element) {
+    if (/^H[1-3]$/.test(element.tagName) || element.tagName === "HR") return false;
+    const own = [...body.children].filter((child) => !child.hasAttribute("data-chrome") && child !== element);
+    // 只缩同一节里的图片：如果前面出现过新标题，说明当前块属于新的一节，应连同标题换页，不挤占上一节的图片
+    const lastHeading = own.findLastIndex((child) => /^H[1-3]$/.test(child.tagName));
+    const figures = own.slice(lastHeading + 1).filter((child) => child.tagName === "FIGURE");
+    if (!figures.length) return false;
+    const saved = figures.map((fig) => ({
+      fig,
+      scale: fig.style.getPropertyValue("--mc-fig-scale"),
+      shrunk: fig.dataset.shrunk,
+    }));
+    const restore = () => {
+      for (const { fig, scale, shrunk } of saved) {
+        if (scale) fig.style.setProperty("--mc-fig-scale", scale);
+        else fig.style.removeProperty("--mc-fig-scale");
+        if (shrunk === undefined) delete fig.dataset.shrunk;
+        else fig.dataset.shrunk = shrunk;
+      }
+    };
+    const entries = saved.map(({ fig, scale }) => {
+      const currentScale = scale ? parseFloat(scale) : 1;
+      const images = [...fig.querySelectorAll(".mc-img")];
+      const height = images.length ? Math.max(...images.map((image) => image.getBoundingClientRect().height)) : 0;
+      const baseHeight = currentScale > 0 ? height / currentScale : height;
+      const minHeight = Math.max(MIN_IMAGE_HEIGHT, baseHeight * MIN_PAGE_SHRINK_SCALE);
+      return { fig, currentScale, height, reducible: Math.max(0, height - minHeight) };
+    });
+    const excess = body.scrollHeight - body.clientHeight + 2;
+    const totalReducible = entries.reduce((sum, entry) => sum + entry.reducible, 0);
+    if (!(totalReducible >= excess && excess > 0)) return false;
+    const ratio = excess / totalReducible;
+    for (const entry of entries) {
+      if (!(entry.reducible > 0 && entry.height > 0)) continue;
+      const targetHeight = entry.height - entry.reducible * ratio;
+      const nextScale = Math.max(MIN_PAGE_SHRINK_SCALE, Math.min(1, entry.currentScale * (targetHeight / entry.height)));
+      entry.fig.style.setProperty("--mc-fig-scale", String(nextScale));
+      entry.fig.dataset.shrunk = "true";
+    }
+    if (!overflows(body)) return true;
+    restore();
+    return false;
+  }
+
   // measurer：{ page(kind, index) → { body }（换上第 index 页、那种页的页眉页脚，清空正文区） }。blocks：MediaCraftCardHtml.blocks 的结果。
   // 正文区里带 data-chrome 的是页面框架放进去的（结尾页的署名）：量高度时算进去，不算内容、不进结果。
   // 得到 [{ kind: "body" | "end", html: 正文区的 HTML, sources: [[开头, 结尾]…] }]
@@ -222,6 +268,7 @@
       body.append(element);
       if (!overflows(body)) return;
       if (shrinkImage(element, body)) return;
+      if (shrinkPageImages(body, element)) return;
       const rest = splitAny(element, body);
       if (rest) {
         openPage();

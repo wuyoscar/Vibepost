@@ -230,24 +230,29 @@
   }
 
   // 对齐写成「:::提示 居中」或 align=center（操作手册的 alignOf）
-  function wrap(tag, className, node, inner) {
+  function wrap(tag, className, node, inner, extra = "") {
     const variant = node.attrs.variant ? ` data-variant="${escape(node.attrs.variant)}"` : "";
     const aligned = manual.alignOf(node.attrs);
     const align = aligned ? ` data-align="${aligned}"` : "";
-    return `<${tag} class="${className}"${variant}${align}${src(node.source)}>${inner}</${tag}>`;
+    return `<${tag} class="${className}"${variant}${align}${extra}${src(node.source)}>${inner}</${tag}>`;
   }
+
+  // 标签宽度估算：CJK / 全角字符按 2，ASCII 按 1
+  const badgeChars = (label) => [...String(label)].reduce((sum, char) => sum + (/[^\x00-\x7f]/.test(char) ? 2 : 1), 0);
 
   // 标签列表：每一项开头的 [类别] 是胶囊标签，颜色与同名标注一样
   function rows(node, context) {
+    let widest = 0;
     const items = node.blocks.flatMap((child) => child.items ?? []).map((item) => {
       const first = item.runs[0];
       const match = first ? BADGE.exec(first.text) : null;
       const label = match?.[1] ?? "";
+      widest = Math.max(widest, badgeChars(label));
       const runs = match ? [{ ...first, text: first.text.slice(match[0].length) }, ...item.runs.slice(1)].filter((run) => run.text) : item.runs;
       const badge = label ? `<span class="mc-badge" data-tone="${context.tones.get(label) ?? 1}">${escape(label)}</span>` : "<span></span>";
       return `<li${src(item.source)}>${badge}<p>${inline(runs, context)}</p></li>`;
     }).join("");
-    return wrap("ul", "mc-rows", node, items);
+    return wrap("ul", "mc-rows", node, items, ` style="--mc-badge-chars:${widest}"`);
   }
 
   function steps(node, context) {

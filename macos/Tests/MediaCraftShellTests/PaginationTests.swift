@@ -162,6 +162,44 @@ struct PaginationTests {
         #expect(parts.flatMap { $0["numbers"] as? [Int] ?? [] } == Array(1...40))
         #expect(harness.pageErrors == [])
     }
+
+    @Test("页内已有图片时，尾部块轻微溢出先按比例缩小该页图片（不低于下限）避免产生孤页；溢出太多时正常换页不硬缩")
+    func trailingOverflowShrinksExistingPageImageWithinFloor() async throws {
+        let harness = ShellHarness()
+        try await harness.load()
+        let result = try await harness.evaluate(Self.setup + """
+            const [imgId] = await mc.media.import([await pngFile("tall.png", 600, 620)]);
+            await mc.drafts.update({ fontSize: 34, lineHeight: 1.85, blockGap: 0.55 });
+            // 仅图片 + 标题能放 1 页；再加一行尾注轻微溢出时，缩小图片让它留在第 1 页
+            const base = await renderDraft(`## 配图页\\n\\n[[image:${imgId}]]`);
+            const baseHeight = base[0]?.imageHits[0]?.height ?? 0;
+            const tight = await renderDraft(`## 配图页\\n\\n[[image:${imgId}]]\\n\\n尾注：这一行轻微溢出时先微缩前面的图，不另起孤页。`);
+            const tightHeight = tight[0]?.imageHits[0]?.height ?? 0;
+            // 后面跟着一大段（远超 0.65x 可让出的空间）时，应正常换页，不把图白缩掉
+            const longText = Array.from({ length: 12 }, (_, i) => `第${i + 1}段很长的补充说明，用来确保超出单页可让出的空间。`).join("\\n\\n");
+            const spilled = await renderDraft(`## 配图页\\n\\n[[image:${imgId}]]\\n\\n${longText}`);
+            return {
+              basePages: base.length,
+              baseHeight,
+              tightPages: tight.length,
+              tightHeight,
+              tightOverflow: tight.some((page) => page.overflow),
+              spilledPages: spilled.length,
+              spilledFirstHeight: spilled[0]?.imageHits[0]?.height ?? 0,
+            };
+        """) as? [String: Any]
+        await harness.tearDown()
+
+        let baseHeight = result?["baseHeight"] as? Double ?? 0
+        let tightHeight = result?["tightHeight"] as? Double ?? 0
+        #expect(result?["basePages"] as? Int == 1)
+        #expect(result?["tightPages"] as? Int == 1, "轻微溢出应通过缩小页内已有图片留在同一页")
+        #expect(result?["tightOverflow"] as? Bool == false)
+        #expect(tightHeight > 0 && tightHeight < baseHeight, "图片按比例缩小了：\(tightHeight) < \(baseHeight)")
+        #expect(tightHeight >= max(160, baseHeight * 0.64), "缩小幅度不超过 0.65x 下限")
+        #expect((result?["spilledPages"] as? Int ?? 0) >= 2, "溢出太多时仍正常换页")
+        #expect(harness.pageErrors == [])
+    }
 }
 
 /// 实况用例都挂在已串行的 SendLivePhotoTests 下：两个 WKWebView 同时解码视频会互相卡住。

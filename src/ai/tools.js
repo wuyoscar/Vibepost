@@ -60,6 +60,7 @@
       case "table": return [block.header, ...block.rows].map((row) => row.cells.map((cell) => runsText(cell.runs)).join(" | ")).join("\n");
       case "image": return block.imageId ?? block.alt ?? "";
       case "imagePair": return block.imageIds.join(" ");
+      case "container": return (block.blocks ?? []).map(blockText).filter(Boolean).join("\n");
       default: return "";
     }
   }
@@ -320,6 +321,12 @@
     if (block.type === "image") return `图片 ${block.imageId ?? block.path}`;
     if (block.type === "imagePair") return `拼图 ${block.imageIds.join(" + ")}`;
     if (block.type === "rule") return "分割线";
+    if (block.type === "container") {
+      const comp = root.MediaCraftManual?.component(block.name);
+      const label = comp ? `组件「${comp.name}」` : `组件 :::${block.name}`;
+      const preview = clip(blockText(block));
+      return preview ? `${label}「${preview}」` : label;
+    }
     const name = block.type === "heading" ? `标题 ${block.level}` : block.type === "list" ? `列表 ${block.items.length} 项` : BLOCK_NAMES[block.type];
     return `${name}「${clip(blockText(block) || markdown.slice(...block.source))}」`;
   }
@@ -328,7 +335,7 @@
   async function pagesSummary(draft) {
     if (draft.mode === "article") throw new Error("长文模式没有分页（出一整张长图）；要看卡片分页，先用 set_mode 切到 cards");
     const pages = await mc().render.pages();
-    const doc = parseMarkdown(draft.markdown);
+    const doc = parseMarkdown(draft.markdown, { containers: true });
     const blockOf = (offset) => doc.blocks.findIndex((block) => offset >= block.source[0] && offset < Math.max(block.source[1], block.source[0] + 1));
     const onPage = pages.map((page) => [...new Set(page.items.filter((item) => item.source).map((item) => blockOf(item.source[0])).filter((index) => index >= 0))]);
     const lines = [`共 ${pages.length} 页（卡片结构 ${pages[0]?.structure ?? "—"}，每页 864 × ${pages[0]?.height ?? 1152}）`];
@@ -339,10 +346,13 @@
       }
       const { top, bottom } = page.contentBounds;
       const used = Math.max(top, ...page.items.map((item) => item.y + item.height));
+      const fillPct = Number.isFinite(page.fill) ? Math.round(page.fill * 100) : Math.round(((used - top) / (bottom - top || 1)) * 100);
+      const overflowPx = Math.max(0, Math.round(used - bottom));
       const blocks = onPage[number];
       const next = doc.blocks[(blocks.at(-1) ?? -1) + 1];
       const role = page.role === "end" ? " · 结尾页（[[结尾]] 之后）" : "";
-      lines.push("", `第 ${number + 1} 页${role} · 正文区用了 ${Math.round(((used - top) / (bottom - top)) * 100)}%`);
+      const overflowNote = overflowPx > 0 ? ` · 溢出 ${overflowPx}px` : "";
+      lines.push("", `第 ${number + 1} 页${role} · 正文区用了 ${fillPct}%${overflowNote}`);
       for (const issue of page.issues ?? []) lines.push(`  ⚠ ${issue.text}`);
       for (const index of blocks) {
         const from = number > 0 && onPage[number - 1].includes(index) ? "（接上页）" : "";
@@ -360,6 +370,275 @@
     const { pages, text } = await pagesSummary(draft);
     context.line(`查看分页（共 ${pages.length} 页）`);
     return reply(text);
+  }
+
+  // ===== 自适应适配页数：用离屏排版（MediaCraftCards.layout）在有界范围内搜索最小改动，消除溢出与孤页 =====
+
+  const FIT_GAP_MIN = 0.3;
+  const FIT_LINE_MIN = 1.55;
+  const FIT_FONT_MAX_DROP = 4;
+  const FIT_IMAGE_MIN_PCT = 55;
+
+  const round2 = (value) => Math.round(value * 100) / 100;
+
+  function stepDown(start, floor, step) {
+    const values = [];
+    for (let next = round2(start - step); next >= floor - 1e-6; next = round2(next - step)) {
+      values.push(Math.max(floor, round2(next)));
+    }
+    if (start > floor && (!values.length || values.at(-1) > floor)) values.push(floor);
+    return [...new Set(values)];
+  }
+
+  async function fitPages(args, context, draft) {
+    if (draft.mode === "article") throw new Error("长文模式没有分页；要适配卡片分页，先用 set_mode 切到 cards");
+    let targetPages = null;
+    if (args.targetPages !== undefined && args.targetPages !== null) {
+      targetPages = Math.trunc(Number(args.targetPages));
+      if (!(targetPages >= 1)) throw new RangeError("targetPages 至少为 1");
+    }
+    const allowFontShrink = Boolean(args.allowFontShrink);
+    const allowImageShrink = args.allowImageShrink !== false;
+
+    const currentPages = await mc().render.pages();
+    const doc = parseMarkdown(draft.markdown, { containers: true });
+    const blockOf = (offset) => doc.blocks.findIndex((block) => offset >= block.source[0] && offset < Math.max(block.source[1], block.source[0] + 1));
+    const onPage = currentPages.map((page) => [...new Set(page.items.filter((item) => item.source).map((item) => blockOf(item.source[0])).filter((index) => index >= 0))]);
+    const isForcedPage = (pageIndex) => {
+      if (pageIndex <= 0) return false;
+      const prevBlocks = onPage[pageIndex - 1];
+      const nextBlock = doc.blocks[(prevBlocks.at(-1) ?? -1) + 1];
+      return nextBlock?.type === "pageBreak";
+    };
+
+    const bodyIndexes = currentPages.map((page, index) => (page.role === "body" ? index : -1)).filter((index) => index >= 0);
+    const lastBodyIndex = bodyIndexes.at(-1) ?? -1;
+    const sparseOrHeading = currentPages.filter((page, index) => page.role === "body" && (page.issues ?? []).some((issue) => issue.id === "sparse" || issue.id === "headingOnly")).length;
+    const lastBodySpillover = bodyIndexes.length > 1 && lastBodyIndex >= 0
+      && !isForcedPage(lastBodyIndex)
+      && Number.isFinite(currentPages[lastBodyIndex].fill)
+      && currentPages[lastBodyIndex].fill < root.MediaCraftLayoutCheck.SPARSE_FILL;
+    const initialOverflow = currentPages.filter((page) => page.overflow).length;
+    const orphanCount = sparseOrHeading + (lastBodySpillover ? 1 : 0);
+
+    const goalPages = targetPages ?? Math.max(1, currentPages.length - orphanCount);
+    if (currentPages.length <= goalPages && initialOverflow === 0) {
+      const summary = await pagesSummary(draft);
+      context.line(`适配页数：当前 ${currentPages.length} 页已合适`);
+      return reply(`当前共 ${currentPages.length} 页，没有溢出或孤页，无需调整。\n\n${summary.text}`);
+    }
+
+    // 准备离屏排版所需的完整 settings（含图片与署名）
+    const [mediaList, profile] = await Promise.all([mc().media.list(), mc().profile.get()]);
+    const mediaMap = new Map();
+    const baseImages = {};
+    await Promise.all(mediaList.map(async (info) => {
+      const src = await mc().media.src(info.id).catch(() => "");
+      mediaMap.set(info.id, info);
+      baseImages[info.id] = { ...info, src };
+    }));
+    const baseSettings = { ...draft, images: baseImages, profile };
+
+    // 收集可缩小宽度的单图：优先挑溢出页或孤页/溢页前一页的图；指定 targetPages 时可扩展到正文里全部单图
+    const focusPages = new Set();
+    currentPages.forEach((page, index) => {
+      if (page.overflow) focusPages.add(index);
+      const isOrphan = (page.issues ?? []).some((issue) => issue.id === "sparse" || issue.id === "headingOnly")
+        || (index === lastBodyIndex && lastBodySpillover);
+      if (isOrphan && index > 0) focusPages.add(index - 1);
+    });
+    const pickShrinkableImages = (indexes) => {
+      const ids = [];
+      for (const index of indexes) {
+        for (const hit of currentPages[index]?.imageHits ?? []) {
+          if (hit.cover || ids.includes(hit.imageId)) continue;
+          const info = mediaMap.get(hit.imageId);
+          if (!info || info.layout?.fixedWidth) continue;
+          const pct = info.layout?.widthPercent ?? 100;
+          if (pct > FIT_IMAGE_MIN_PCT) ids.push(hit.imageId);
+        }
+      }
+      return ids;
+    };
+    let candidateImageIds = allowImageShrink ? pickShrinkableImages([...focusPages]) : [];
+    if (allowImageShrink && !candidateImageIds.length && targetPages !== null) {
+      candidateImageIds = pickShrinkableImages(currentPages.map((_, index) => index));
+    }
+
+    const evaluate = async (stylePatch, imagePatches) => {
+      const images = { ...baseImages };
+      for (const { id, layout } of imagePatches) {
+        images[id] = { ...images[id], layout };
+      }
+      const result = await root.MediaCraftCards.layout({ ...baseSettings, ...stylePatch, images });
+      let overflowCount = 0;
+      if (initialOverflow > 0 || result.pages.length <= goalPages) {
+        const painted = await root.MediaCraftCards.paint(result);
+        overflowCount = painted.pages.filter((page) => page.overflow).length;
+      }
+      return { pageCount: result.pages.length, overflowCount, stylePatch, imagePatches };
+    };
+
+    const isGoal = (entry) => entry.pageCount <= goalPages && entry.overflowCount === 0;
+    const isBetter = (a, b) => {
+      if (!b) return true;
+      if (a.overflowCount !== b.overflowCount) return a.overflowCount < b.overflowCount;
+      return a.pageCount < b.pageCount;
+    };
+
+    const baseGap = draft.blockGap;
+    const baseLine = draft.lineHeight;
+    const baseFont = draft.fontSize;
+    const gapSteps = stepDown(baseGap, FIT_GAP_MIN, 0.05);
+    const lineSteps = stepDown(baseLine, FIT_LINE_MIN, 0.05);
+    const minGap = Math.min(baseGap, FIT_GAP_MIN);
+    const minLine = Math.min(baseLine, FIT_LINE_MIN);
+
+    const imagePatchFor = (drop) => candidateImageIds.map((id) => {
+      const info = mediaMap.get(id);
+      const currentLayout = info.layout ? { ...info.layout } : { align: "center", widthPercent: 100 };
+      const currentPct = currentLayout.widthPercent ?? 100;
+      const nextPct = Math.max(FIT_IMAGE_MIN_PCT, currentPct - drop);
+      if (nextPct >= currentPct) return null;
+      return {
+        id,
+        name: imageName(info),
+        from: currentPct,
+        to: nextPct,
+        before: { layout: structuredClone(info.layout ?? null) },
+        layout: { ...currentLayout, widthPercent: nextPct },
+      };
+    }).filter(Boolean);
+
+    let winner = null;
+    let best = null;
+    const tryCandidate = async (stylePatch, imagePatches = []) => {
+      const entry = await evaluate(stylePatch, imagePatches);
+      if (isBetter(entry, best)) best = entry;
+      if (isGoal(entry)) {
+        winner = entry;
+        return true;
+      }
+      return false;
+    };
+
+    // 1. 仅收紧段距（blockGap）
+    for (const gap of gapSteps) {
+      if (await tryCandidate({ blockGap: gap })) break;
+    }
+
+    // 2. 段距 + 行距（lineHeight）
+    if (!winner) {
+      for (const line of lineSteps) {
+        const patch = minGap < baseGap ? { blockGap: minGap, lineHeight: line } : { lineHeight: line };
+        if (await tryCandidate(patch)) {
+          // 命中后尝试把段距放回大一点，保留最小改动
+          if (minGap < baseGap) {
+            for (const relaxed of [baseGap, ...gapSteps.slice(0, -1)]) {
+              const relaxedPatch = relaxed === baseGap ? { lineHeight: line } : { blockGap: relaxed, lineHeight: line };
+              if (await tryCandidate(relaxedPatch)) break;
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    // 3. 缩小溢出/溢页相关图片宽度（allowImageShrink）
+    if (!winner && candidateImageIds.length) {
+      const styleVariants = [
+        {},
+        ...(minGap < baseGap ? [{ blockGap: minGap }] : []),
+        ...(minLine < baseLine ? [{ ...(minGap < baseGap ? { blockGap: minGap } : {}), lineHeight: minLine }] : []),
+      ];
+      outerImages:
+      for (const drop of [10, 20, 30, 45]) {
+        const imgPatches = imagePatchFor(drop);
+        if (!imgPatches.length) continue;
+        for (const stylePatch of styleVariants) {
+          if (await tryCandidate(stylePatch, imgPatches)) break outerImages;
+        }
+      }
+    }
+
+    // 4. 允许微调字号（allowFontShrink）
+    if (!winner && allowFontShrink) {
+      const fontFloor = Math.max(RANGES.fontSize[0], baseFont - FIT_FONT_MAX_DROP);
+      const fontSteps = stepDown(baseFont, fontFloor, 1);
+      const baseTight = {
+        ...(minGap < baseGap ? { blockGap: minGap } : {}),
+        ...(minLine < baseLine ? { lineHeight: minLine } : {}),
+      };
+      const maxImgPatches = candidateImageIds.length ? imagePatchFor(30) : [];
+      outerFont:
+      for (const size of fontSteps) {
+        if (await tryCandidate({ ...baseTight, fontSize: size })) break outerFont;
+        if (maxImgPatches.length && await tryCandidate({ ...baseTight, fontSize: size }, maxImgPatches)) break outerFont;
+      }
+    }
+
+    const improved = best && (best.overflowCount < initialOverflow || best.pageCount < currentPages.length);
+    const chosen = winner ?? (improved ? best : null);
+    if (!chosen || (!Object.keys(chosen.stylePatch).length && !chosen.imagePatches.length)) {
+      const summary = await pagesSummary(draft);
+      const hint = !allowFontShrink ? "可以传 allowFontShrink: true 允许微调字号，或手动精简文字。" : "建议精简文字或调整 [[分页]]。";
+      context.line(`适配页数：安全范围内无法进一步压缩（仍为 ${currentPages.length} 页）`);
+      return reply(`在安全排版范围内无法压缩到 ${goalPages} 页（当前 ${currentPages.length} 页）。${hint}\n\n${summary.text}`);
+    }
+
+    // 一次性应用并登记为单个可撤销动作
+    const styleFields = Object.keys(chosen.stylePatch);
+    const beforeStyle = styleFields.length ? pick(draft, styleFields) : null;
+    const beforeImages = chosen.imagePatches.map(({ id, before }) => ({ id, before }));
+    let afterStyle = null;
+    if (styleFields.length) {
+      afterStyle = pick(await mc().drafts.update(chosen.stylePatch, { undoable: true }), styleFields);
+    }
+    const afterImages = [];
+    for (const { id, layout } of chosen.imagePatches) {
+      const updated = await mc().media.update(id, { layout });
+      afterImages.push({ id, after: pick(updated, ["layout"]) });
+    }
+
+    const changes = [];
+    if ("blockGap" in chosen.stylePatch) changes.push(`段距 ${baseGap} → ${chosen.stylePatch.blockGap}`);
+    if ("lineHeight" in chosen.stylePatch) changes.push(`行距 ${baseLine} → ${chosen.stylePatch.lineHeight}`);
+    if ("fontSize" in chosen.stylePatch) changes.push(`字号 ${baseFont} → ${chosen.stylePatch.fontSize}`);
+    for (const patch of chosen.imagePatches) changes.push(`图片${patch.name}宽度 ${patch.from}% → ${patch.to}%`);
+
+    const updatedDraft = await mc().drafts.current();
+    const summary = await pagesSummary(updatedDraft);
+    const pageNote = summary.pages.length !== currentPages.length
+      ? `${currentPages.length} → ${summary.pages.length} 页`
+      : `${summary.pages.length} 页`;
+    const actionText = `自动适配版面（${pageNote}）：${changes.join("、")}`;
+
+    context.action({
+      text: actionText,
+      async undo() {
+        const current = await currentOf(context.draftId);
+        if (styleFields.length && !same(pick(current, styleFields), afterStyle)) {
+          throw new Error("这之后又改过这些样式，没法单独撤销");
+        }
+        for (const { id, after } of afterImages) {
+          const info = await mc().media.get(id);
+          if (!info || !same(pick(info, ["layout"]), after)) {
+            throw new Error("这之后图片又调过，没法单独撤销");
+          }
+        }
+        for (const { id, before } of beforeImages) {
+          await mc().media.update(id, before);
+        }
+        if (styleFields.length) {
+          await mc().drafts.update(beforeStyle, { undoable: true });
+        }
+      },
+    });
+
+    const partialNote = !winner && targetPages !== null && summary.pages.length > targetPages
+      ? `\n（未完全达到目标 ${targetPages} 页；${!allowFontShrink ? "可尝试 allowFontShrink: true 或" : "可"}精简文字。）`
+      : "";
+    return reply(`${actionText}。${partialNote}\n\n${summary.text}`);
   }
 
   async function viewPage(args, context, draft) {
@@ -945,6 +1224,22 @@
       run: getPages,
     },
     {
+      name: "fit_pages",
+      label: "适配页数",
+      description: "自动微调版式参数（按优先级依次收紧段距 blockGap 至 0.3、行距 lineHeight 至 1.55、缩小溢出页图片宽度 widthPercent，可选允许微调字号 fontSize），"
+        + "在一次可撤销操作里消除轻微溢出与孤页，并返回改动说明和最新分页摘要。比反复手调 set_style / resize_image 更快更稳。",
+      shared: true,
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPages: { type: "integer", minimum: 1, description: "期望的总页数（可选；不给时自动消除溢出和孤页）" },
+          allowFontShrink: { type: "boolean", description: "是否允许微调字号 fontSize（默认 false）" },
+          allowImageShrink: { type: "boolean", description: "是否允许缩小相关图片宽度 widthPercent（默认 true）" },
+        },
+      },
+      run: fitPages,
+    },
+    {
       name: "view_page",
       label: "查看这一页",
       description: "看某一页卡片的图（540 像素宽的 JPEG），检查排版、配色和图片效果。",
@@ -1021,7 +1316,9 @@
       label: "改卡片样式",
       description: "这一篇自己的卡片样式（CSS，和检查器「高级 · 卡片样式」是同一处）：css 整段换掉（给空串清空），append: true 接在原来的后面。"
         + "只作用在这一篇的 HTML 卡片上：每页是 .mc-page（data-structure 是卡片结构、data-kind 是 cover / body / end），正文区 .mc-body，"
-        + "组件 .mc-kicker / .mc-note / .mc-footnote / .mc-mono / .mc-rows / .mc-steps，自己起名的组件 :::名字 是 .c-名字；配色变量 --mc-bg、--mc-text、--mc-accent、--mc-muted、--mc-surface。"
+        + "组件 .mc-kicker / .mc-note / .mc-footnote / .mc-mono / .mc-rows / .mc-steps，自己起名的组件 :::名字 是 .c-名字；"
+        + "列表结构为 .mc-list > li（flex 布局），内含 .mc-marker（编号/圆点，隐藏用 .mc-marker { display: none }）与 .mc-item（正文，flex: 1）；"
+        + "配色变量 --mc-bg、--mc-text、--mc-accent、--mc-muted、--mc-surface。"
         + "不能 @import、不能用外部图片。现在的样式见 get_draft 的 cardCss。",
       inputSchema: {
         type: "object",
