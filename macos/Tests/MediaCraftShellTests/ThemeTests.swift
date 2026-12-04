@@ -4,20 +4,32 @@ import Testing
 /// 主题：一次选择决定卡片结构、卡片配色与跟随主题的字体（界面皮肤跟随系统，ADR 0007）；每篇稿子记住自己的主题。
 @MainActor
 struct ThemeTests {
-    /// 主题注册表（src/themes/themes.js）的顺序：id 与名字，按主题面板里的三组——简洁、柔和、有态度（v5 定稿的八个，第 03 张票；
-    /// v7 追加的清新、电光、书卷、报刊，第 08 张票分组重排）
-    static let ids = ["notes", "plain", "ink", "press", "fresh", "journal", "glow", "clay", "editorial", "scroll", "poster", "neon"]
-    static let names = ["备忘", "纯白", "纯黑", "报刊", "清新", "手帐", "柔光", "陶土", "杂志", "书卷", "撞色", "电光"]
-    /// 三组：id、名字与各自的四个主题（面板里一组一行）
+    /// 主题注册表（src/themes/themes.js）的顺序：id 与名字，按主题面板里的四组——简洁、柔和、有态度、刊物（v5 定稿的八个，第 03 张票；
+    /// v7 追加的清新、电光、书卷、报刊，第 08 张票分组重排；刊物组追加网格、学术、亚麻、暗板）
+    static let ids = [
+        "notes", "plain", "ink", "press",
+        "fresh", "journal", "glow", "clay",
+        "editorial", "scroll", "poster", "neon",
+        "swiss", "scholar", "linen", "slate",
+    ]
+    static let names = [
+        "备忘", "纯白", "纯黑", "报刊",
+        "清新", "手帐", "柔光", "陶土",
+        "杂志", "书卷", "撞色", "电光",
+        "网格", "学术", "亚麻", "暗板",
+    ]
+    /// 四组：id、名字与各自的四个主题（面板里一组一行）
     static let groups: [(id: String, name: String, themes: [String])] = [
         ("simple", "简洁", ["notes", "plain", "ink", "press"]),
         ("soft", "柔和", ["fresh", "journal", "glow", "clay"]),
         ("bold", "有态度", ["editorial", "scroll", "poster", "neon"]),
+        ("publication", "刊物", ["swiss", "scholar", "linen", "slate"]),
     ]
     /// 主题 → 卡片结构（每个主题一种；报刊共用书卷的结构，只换黑白配色）
     static let structures: [String: String] = [
         "notes": "notes", "plain": "plain", "ink": "ink", "press": "scroll", "fresh": "fresh", "journal": "journal", "glow": "glow", "clay": "clay",
         "editorial": "editorial", "scroll": "scroll", "poster": "poster", "neon": "neon",
+        "swiss": "swiss", "scholar": "scholar", "linen": "linen", "slate": "slate",
     ]
     /// 全部卡片结构，按主题顺序、去重（按结构跑的测试用它）
     static let structureIds: [String] = ids.reduce(into: []) { list, id in
@@ -164,11 +176,11 @@ struct ThemeTests {
         #expect(result?["groupList"] as? [[String]] == Self.groups.map { [$0.id, $0.name] }, "themes.groups() 按面板的顺序")
         #expect(result?["apiGroups"] as? [String] == Self.groups.flatMap { group in group.themes.map { _ in group.id } }, "每个主题的 group")
         let groups = result?["groups"] as? [[String: Any]] ?? []
-        #expect(groups.map { $0["id"] as? String } == Self.groups.map(\.id) && groups.map { $0["name"] as? String } == Self.groups.map(\.name), "面板分三组：\(groups)")
+        #expect(groups.map { $0["id"] as? String } == Self.groups.map(\.id) && groups.map { $0["name"] as? String } == Self.groups.map(\.name), "面板分四组：\(groups)")
         #expect(groups.map { $0["themes"] as? [String] ?? [] } == Self.groups.map(\.themes), "每组四个、顺序照注册表：\(groups)")
         let descriptions = result?["descriptions"] as? [String] ?? []
         let labels = result?["labels"] as? [String] ?? []
-        #expect(labels.first == "干净的随手记 · 黄色小签" && labels.last == "深蓝底 · 一抹电蓝 · 等宽标签", "\(labels)")
+        #expect(labels.first == "干净的随手记 · 黄色小签" && labels.last == "墨松深底 · 衬线标题 · 低眩暗色", "\(labels)")
         #expect(descriptions.count == Self.ids.count && zip(descriptions, labels).allSatisfy { $0.hasPrefix($1) }, "描述先说主题的说明：\(descriptions)")
         #expect(result?["pressed"] as? [String] == ["true"] + Array(repeating: "false", count: Self.ids.count - 1), "新环境默认是备忘")
         #expect(result?["disabled"] as? Bool == false, "所有主题都能点")
@@ -225,6 +237,11 @@ struct ThemeTests {
             ("scroll", "scroll", ["#f6f1e6", "#2b2a28", "#b4342f"], ["MC Noto Serif SC", "MC Source Serif 4", "MC IBM Plex Mono"]),
             ("poster", "poster", ["#fffdf5", "#111111", "#ffe047"], ["MC Noto Sans SC", "MC Inter", "MC JetBrains Mono"]),
             ("neon", "neon", ["#0f172a", "#e6edf7", "#4cc9ff"], ["MC Noto Sans SC", "MC Inter", "MC JetBrains Mono"]),
+            // 刊物
+            ("swiss", "swiss", ["#f4f3ef", "#141414", "#c92424"], ["MC Noto Sans SC", "MC IBM Plex Sans", "MC IBM Plex Mono"]),
+            ("scholar", "scholar", ["#fbfbfa", "#1c2430", "#1e4b8f"], ["MC Noto Serif SC", "MC IBM Plex Serif", "MC IBM Plex Mono"]),
+            ("linen", "linen", ["#f5f0e8", "#322b24", "#7c5838"], ["MC Noto Serif SC", "MC Source Serif 4", "MC IBM Plex Mono"]),
+            ("slate", "slate", ["#141a18", "#e6ece8", "#52b788"], ["MC Noto Sans SC", "MC Inter", "MC JetBrains Mono"]),
         ]
         #expect(expected.map(\.id) == Self.ids, "表里列全注册表的主题")
         #expect(Dictionary(uniqueKeysWithValues: expected.map { ($0.id, $0.template) }) == Self.structures, "主题 → 结构的映射与表一致")

@@ -4,8 +4,8 @@
 // 每篇稿子记住自己的主题；配色（五个色块、配色库、色轮）是在主题配色上的单篇调整。
 // 主题配色里的辅助色与衬底就是三色规则推出来的值（src/engine/colors.js 的 derive）：主题原来的样子不变，
 // 只存了三色的旧稿子打开后也和主题配色一致。配色的方向：干净的浅底、利落的近黑正文、每个主题一个清楚的强调色。
-// 加主题 = 这里登记一项（+ 需要时一份卡片结构），写上 group。主题面板按 GROUPS 的顺序分三组，组里照登记顺序：
-// 简洁（白底黑线一路）、柔和（纸感、浅色、圆角）、有态度（撞色、深色、刊物感）。每组四个，面板一组一行。
+// 加主题 = 这里登记一项（+ 需要时一份卡片结构），写上 group。主题面板按 GROUPS 的顺序分四组，组里照登记顺序：
+// 简洁（白底黑线一路）、柔和（纸感、浅色、圆角）、有态度（撞色、深色、刊物感）、刊物（出版级网格、学术、画册、暗板）。每组四个，面板一组一行。
 (function (root) {
   "use strict";
 
@@ -125,13 +125,51 @@
       colors: { bg: "#0f172a", text: "#e6edf7", accent: "#4cc9ff", secondary: "#e6edf7", surface: "#252c3f" },
       fonts: { zh: "noto-sans-sc", en: "inter", code: "jetbrains-mono" },
     },
+    {
+      id: "swiss",
+      name: "网格",
+      label: "瑞士网格 · 红线顶栏 · 直角排版",
+      group: "publication",
+      structure: "swiss",
+      colors: { bg: "#f4f3ef", text: "#141414", accent: "#c92424", secondary: "#141414", surface: "#deddd9" },
+      fonts: { zh: "noto-sans-sc", en: "ibm-plex-sans", code: "ibm-plex-mono" },
+    },
+    {
+      id: "scholar",
+      name: "学术",
+      label: "学术简报 · 书签表格 · 蓝墨衬线",
+      group: "publication",
+      structure: "scholar",
+      colors: { bg: "#fbfbfa", text: "#1c2430", accent: "#1e4b8f", secondary: "#1c2430", surface: "#e5e6e6" },
+      fonts: { zh: "noto-serif-sc", en: "ibm-plex-serif", code: "ibm-plex-mono" },
+    },
+    {
+      id: "linen",
+      name: "亚麻",
+      label: "亚麻纸感 · 细线画框 · 画册留白",
+      group: "publication",
+      structure: "linen",
+      colors: { bg: "#f5f0e8", text: "#322b24", accent: "#7c5838", secondary: "#322b24", surface: "#e2dcd4" },
+      fonts: { zh: "noto-serif-sc", en: "source-serif-4", code: "ibm-plex-mono" },
+    },
+    {
+      id: "slate",
+      name: "暗板",
+      label: "墨松深底 · 衬线标题 · 低眩暗色",
+      group: "publication",
+      structure: "slate",
+      colors: { bg: "#141a18", text: "#e6ece8", accent: "#52b788", secondary: "#e6ece8", surface: "#292f2d" },
+      fonts: { zh: "noto-sans-sc", en: "inter", code: "jetbrains-mono" },
+      titleFonts: { zh: "noto-serif-sc", en: "ibm-plex-serif" },
+    },
   ]);
 
-  // 主题面板里的三组：顺序就是面板里的顺序，每个主题的 group 对上一组；组内按 REGISTRY 的登记顺序
+  // 主题面板里的四组：顺序就是面板里的顺序，每个主题的 group 对上一组；组内按 REGISTRY 的登记顺序
   const GROUPS = freeze([
     { id: "simple", name: "简洁" },
     { id: "soft", name: "柔和" },
     { id: "bold", name: "有态度" },
+    { id: "publication", name: "刊物" },
   ]);
 
   // 没选过主题时新稿子用它；认不出的主题也按它

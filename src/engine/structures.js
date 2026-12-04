@@ -341,6 +341,138 @@
         signature: { avatar: 88, name: { size: 26, weight: 600, font: "body", upper: false, spacing: 3 }, handle: { size: 22 } },
       },
     },
+    // 网格：瑞士国际主义网格——红线顶栏、非对称左齐、直角图框；封面副标题钉在底端（有底图时顺排在标题下）
+    swiss: {
+      name: "网格",
+      pages: { inner: { top: 164, right: 72, bottom: 96, left: 72 }, first: { top: 164, right: 72, bottom: 96, left: 72 } },
+      body: { scale: 1 },
+      headings: {
+        h1: { scale: 2, lineHeight: 1.16, weight: 700 },
+        h2: { scale: 1.32, lineHeight: 1.36, weight: 700 },
+        h3: { scale: 1.1, lineHeight: 1.5, weight: 700 },
+      },
+      imageRadius: 0,
+      labelFont: "sans",
+      board: null,
+      cover: {
+        title: { weight: 700, max: 132, min: 72, lineHeight: 1.08, maxLines: 4 },
+        subtitle: { size: 30, weight: 400, lineHeight: 1.6, gap: 28, maxLines: 3, pin: 920 },
+        align: "left",
+        column: { left: 72, right: 72 },
+        area: { top: 208, bottom: 860, anchor: "top" },
+        image: {
+          mode: "plate",
+          box: { x: 72, y: 164, width: 720, height: 500, radius: 0 },
+          area: { top: 704, bottom: 1056, anchor: "top" },
+          lead: 0,
+          titleMax: 96,
+          subtitleLines: 2,
+        },
+      },
+      end: {
+        inset: 72,
+        signature: { avatar: 88, name: { size: 24, weight: 700, font: "label", upper: true, spacing: 4 }, handle: { size: 22 } },
+      },
+    },
+    // 学术：论文解读与技术简报——等宽页眉与 P.01 / 08 页码、书签式三线表、摘要引文框、全衬线正文
+    scholar: {
+      name: "学术",
+      pages: { inner: { top: 152, right: 76, bottom: 100, left: 76 }, first: { top: 152, right: 76, bottom: 100, left: 76 } },
+      body: { scale: 1 },
+      headings: {
+        h1: { scale: 1.82, lineHeight: 1.24, weight: 600 },
+        h2: { scale: 1.28, lineHeight: 1.4, weight: 600 },
+        h3: { scale: 1.08, lineHeight: 1.5, weight: 600 },
+      },
+      imageRadius: 4,
+      labelFont: "mono",
+      board: null,
+      cover: {
+        title: { weight: 600, max: 116, min: 64, lineHeight: 1.2, maxLines: 4 },
+        subtitle: { size: 30, weight: 400, lineHeight: 1.65, gap: 32, maxLines: 3, pin: null },
+        align: "left",
+        column: { left: 76, right: 76 },
+        area: { top: 200, bottom: 980, anchor: "center" },
+        image: {
+          mode: "plate",
+          box: { x: 76, y: 152, width: 712, height: 480, radius: 4 },
+          area: { top: 680, bottom: 1052, anchor: "top" },
+          lead: 0,
+          titleMax: 92,
+          subtitleLines: 2,
+        },
+      },
+      end: {
+        inset: 72,
+        signature: { avatar: 88, name: { size: 24, weight: 600, font: "label", upper: false, spacing: 2 }, handle: { size: 22 } },
+      },
+    },
+    // 亚麻：画册极简——24px 细线外框、充足留白、居中无衬线刊头与底部页码、轻盈衬线大标题
+    linen: {
+      name: "亚麻",
+      pages: { inner: { top: 156, right: 84, bottom: 132, left: 84 }, first: { top: 156, right: 84, bottom: 132, left: 84 } },
+      body: { scale: 1 },
+      headings: {
+        h1: { scale: 1.88, lineHeight: 1.24, weight: 600 },
+        h2: { scale: 1.28, lineHeight: 1.42, weight: 600 },
+        h3: { scale: 1.08, lineHeight: 1.5, weight: 600 },
+      },
+      imageRadius: 0,
+      labelFont: "sans",
+      board: null,
+      cover: {
+        title: { weight: 600, max: 112, min: 64, lineHeight: 1.2, maxLines: 4 },
+        subtitle: { size: 28, weight: 400, lineHeight: 1.7, gap: 36, maxLines: 3, pin: null },
+        align: "center",
+        column: { left: 96, right: 96 },
+        area: { top: 220, bottom: 960, anchor: "center" },
+        image: {
+          mode: "plate",
+          box: { x: 84, y: 156, width: 696, height: 520, radius: 0 },
+          area: { top: 720, bottom: 1040, anchor: "top" },
+          lead: 0,
+          titleMax: 92,
+          subtitleLines: 2,
+        },
+      },
+      end: {
+        inset: 72,
+        signature: { avatar: 88, name: { size: 22, weight: 500, font: "label", upper: true, spacing: 5 }, handle: { size: 22 } },
+      },
+    },
+    // 暗板：墨松低眩暗色——等宽安静页眉与强调色圆点、8px 细框图、衬线标题配无衬线正文
+    slate: {
+      name: "暗板",
+      pages: { inner: { top: 158, right: 76, bottom: 100, left: 76 }, first: { top: 158, right: 76, bottom: 100, left: 76 } },
+      body: { scale: 1 },
+      headings: {
+        h1: { scale: 1.88, lineHeight: 1.24, weight: 600 },
+        h2: { scale: 1.3, lineHeight: 1.38, weight: 600 },
+        h3: { scale: 1.1, lineHeight: 1.5, weight: 600 },
+      },
+      imageRadius: 8,
+      labelFont: "mono",
+      board: null,
+      cover: {
+        title: { weight: 600, max: 120, min: 64, lineHeight: 1.18, maxLines: 4 },
+        subtitle: { size: 30, weight: 400, lineHeight: 1.65, gap: 32, maxLines: 3, pin: null },
+        align: "left",
+        column: { left: 76, right: 76 },
+        area: { top: 200, bottom: 980, anchor: "bottom" },
+        image: {
+          mode: "plate",
+          box: { x: 76, y: 158, width: 712, height: 490, radius: 8 },
+          area: { top: 696, bottom: 1052, anchor: "top" },
+          lead: 0,
+          titleMax: 96,
+          subtitleLines: 2,
+        },
+      },
+      end: {
+        inset: 72,
+        signature: { avatar: 88, name: { size: 24, weight: 600, font: "label", upper: false, spacing: 2 }, handle: { size: 22 } },
+      },
+    },
   };
 
   const { deepFreeze } = root.MediaCraftEngine;

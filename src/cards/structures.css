@@ -1356,3 +1356,403 @@
 .mc-page[data-structure="scroll"] .mc-cover[data-image="plate"] :is(.mc-cover-rule, .mc-cover-mark) {
   display: none;
 }
+
+/* ---------- 网格（swiss）：瑞士国际主义——红线顶栏、非对称左齐、直角图框、底部钉住的封面副标题 ---------- */
+
+.mc-swiss-head {
+  position: absolute;
+  top: 56px;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 44px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+  box-sizing: content-box;
+  border-top: 4px solid var(--mc-accent);
+  border-bottom: 1px solid var(--mc-rule);
+  color: var(--mc-text);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+
+.mc-swiss-head .mc-avatar {
+  width: 34px;
+  height: 34px;
+}
+
+.mc-swiss-bar {
+  flex: none;
+  width: 6px;
+  height: 22px;
+  background: var(--mc-accent);
+}
+
+.mc-swiss-head .mc-count {
+  margin-left: auto;
+  color: var(--mc-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-page[data-structure="swiss"] .mc-body h2 {
+  padding-top: 12px;
+  border-top: 2px solid var(--mc-text);
+}
+
+.mc-page[data-structure="swiss"] .mc-body h2:not(:first-child) {
+  margin-top: 14px;
+}
+
+.mc-page[data-structure="swiss"] .mc-body blockquote {
+  padding: 4px 0 4px 24px;
+  border-left: 4px solid var(--mc-accent);
+  border-radius: 0;
+  background: none;
+  color: var(--mc-text);
+}
+
+.mc-page[data-structure="swiss"] .mc-marker {
+  color: var(--mc-accent-text);
+  font-weight: 700;
+}
+
+.mc-page[data-structure="swiss"] .mc-marker.is-bullet::before {
+  width: 0.28em;
+  height: 0.28em;
+  border-radius: 0;
+}
+
+.mc-page[data-structure="swiss"] .mc-body :is(pre, code) {
+  border-radius: 0;
+}
+
+.mc-page[data-structure="swiss"] .mc-body hr {
+  height: 2px;
+  background: var(--mc-text);
+}
+
+.mc-page[data-structure="swiss"] .mc-body th {
+  border-top: 2px solid var(--mc-text);
+  border-bottom: 2px solid var(--mc-text);
+  background: none;
+  color: var(--mc-text);
+}
+
+.mc-page[data-structure="swiss"] .mc-body td {
+  border-bottom-color: var(--mc-rule);
+}
+
+.mc-page[data-structure="swiss"] .mc-cover-mark {
+  display: block;
+  width: 64px;
+  height: 6px;
+  margin-bottom: 32px;
+  background: var(--mc-accent);
+}
+
+.mc-page[data-structure="swiss"] .mc-cover[data-image="plate"] .mc-cover-mark {
+  display: none;
+}
+
+.mc-page[data-structure="swiss"] .mc-cover[data-pinned] .mc-cover-base {
+  display: block;
+  position: absolute;
+  top: 892px;
+  right: 72px;
+  left: 72px;
+  height: 1px;
+  background: var(--mc-rule);
+}
+
+.mc-page[data-structure="swiss"] .mc-cover-subtitle {
+  color: color-mix(in oklab, var(--mc-text) 64%, var(--mc-bg));
+}
+
+/* ---------- 学术（scholar）：论文解读与技术简报——等宽页眉、书签式三线表、摘要引文框 ---------- */
+
+.mc-scholar-head {
+  position: absolute;
+  top: 60px;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding-bottom: 14px;
+  box-sizing: content-box;
+  border-bottom: 1px solid var(--mc-rule);
+  color: var(--mc-muted);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 1px;
+}
+
+.mc-scholar-head .mc-avatar {
+  width: 32px;
+  height: 32px;
+}
+
+.mc-scholar-head .mc-sign {
+  color: var(--mc-text);
+  font-weight: 600;
+}
+
+.mc-scholar-head .mc-count {
+  margin-left: auto;
+  color: var(--mc-accent-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-page[data-structure="scholar"] .mc-body h2 {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--mc-rule);
+}
+
+.mc-page[data-structure="scholar"] .mc-body h2::before {
+  content: "";
+  display: inline-block;
+  width: 0.34em;
+  height: 0.34em;
+  margin-right: 0.42em;
+  vertical-align: 0.14em;
+  background: var(--mc-accent);
+}
+
+.mc-page[data-structure="scholar"] .mc-body h2:not(:first-child) {
+  margin-top: 12px;
+}
+
+.mc-page[data-structure="scholar"] .mc-body blockquote {
+  padding: 16px 22px;
+  border-left: 3px solid var(--mc-accent);
+  border-radius: 0 4px 4px 0;
+  background: var(--mc-surface);
+  color: var(--mc-surface-text);
+}
+
+.mc-page[data-structure="scholar"] .mc-body :is(pre, code) {
+  border-radius: 4px;
+}
+
+.mc-page[data-structure="scholar"] .mc-body th {
+  border-top: 2px solid var(--mc-text);
+  border-bottom: 1px solid var(--mc-text);
+  background: none;
+  color: var(--mc-text);
+}
+
+.mc-page[data-structure="scholar"] .mc-body table {
+  border-bottom: 2px solid var(--mc-text);
+}
+
+.mc-page[data-structure="scholar"] .mc-cover-mark {
+  display: block;
+  width: 56px;
+  height: 4px;
+  margin-bottom: 32px;
+  background: var(--mc-accent);
+}
+
+.mc-page[data-structure="scholar"] .mc-cover[data-image="plate"] .mc-cover-mark {
+  display: none;
+}
+
+.mc-page[data-structure="scholar"] .mc-cover-rule {
+  display: block;
+  width: 100%;
+  height: 1px;
+  margin-top: 28px;
+  background: var(--mc-rule);
+}
+
+.mc-page[data-structure="scholar"] .mc-cover-subtitle {
+  color: color-mix(in oklab, var(--mc-text) 64%, var(--mc-bg));
+}
+
+/* ---------- 亚麻（linen）：画册极简——24px 细线外框、居中刊头与页码、居中引语 ---------- */
+
+.mc-page[data-structure="linen"]::before {
+  content: "";
+  position: absolute;
+  inset: 24px;
+  border: 1px solid color-mix(in oklab, var(--mc-text) 16%, transparent);
+  pointer-events: none;
+}
+
+.mc-linen-head {
+  position: absolute;
+  top: 66px;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 30px;
+  color: var(--mc-muted);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 5px;
+}
+
+.mc-linen-head .mc-sign {
+  margin-right: -5px;
+}
+
+.mc-linen-head .mc-avatar {
+  width: 30px;
+  height: 30px;
+}
+
+.mc-page[data-structure="linen"] > .mc-foot {
+  bottom: 56px;
+  justify-content: center;
+}
+
+.mc-page[data-structure="linen"] .mc-folio {
+  color: var(--mc-muted);
+  font-family: var(--mc-font-label);
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-page[data-structure="linen"] .mc-body blockquote {
+  position: relative;
+  padding: 26px 12px 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--mc-secondary);
+  font-family: var(--mc-font-display);
+  font-size: 1.12em;
+  text-align: center;
+}
+
+.mc-page[data-structure="linen"] .mc-body blockquote::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: 44px;
+  height: 1px;
+  margin-left: -22px;
+  background: var(--mc-accent);
+}
+
+.mc-page[data-structure="linen"] .mc-body hr {
+  align-self: center;
+  width: 72px;
+  height: 1px;
+  background: var(--mc-rule);
+}
+
+.mc-page[data-structure="linen"] .mc-body th {
+  border-top: 1px solid var(--mc-rule);
+  border-bottom: 1px solid var(--mc-text);
+  background: none;
+  color: var(--mc-text);
+}
+
+.mc-page[data-structure="linen"] .mc-body :is(pre, code) {
+  border-radius: 0;
+}
+
+.mc-page[data-structure="linen"] .mc-cover-rule {
+  display: block;
+  width: 56px;
+  height: 1px;
+  margin: 36px auto 0;
+  background: var(--mc-accent);
+}
+
+.mc-page[data-structure="linen"] .mc-cover-subtitle {
+  color: color-mix(in oklab, var(--mc-text) 62%, var(--mc-bg));
+}
+
+/* ---------- 暗板（slate）：墨松低眩暗色——等宽安静页眉、细框图、衬线标题配无衬线正文 ---------- */
+
+.mc-slate-head {
+  position: absolute;
+  top: 62px;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding-bottom: 14px;
+  box-sizing: content-box;
+  border-bottom: 1px solid color-mix(in oklab, var(--mc-text) 16%, transparent);
+  color: var(--mc-text);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 1.5px;
+}
+
+.mc-slate-head .mc-avatar {
+  width: 34px;
+  height: 34px;
+}
+
+.mc-slate-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--mc-accent);
+}
+
+.mc-slate-head .mc-count {
+  margin-left: auto;
+  color: color-mix(in oklab, var(--mc-text) 68%, var(--mc-bg));
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-page[data-structure="slate"] .mc-body blockquote {
+  padding: 16px 24px;
+  border-left: 3px solid var(--mc-accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--mc-surface);
+  color: var(--mc-surface-text);
+}
+
+.mc-page[data-structure="slate"] .mc-body pre {
+  border: 1px solid color-mix(in oklab, var(--mc-text) 14%, transparent);
+  border-radius: 8px;
+}
+
+.mc-page[data-structure="slate"] .mc-body code {
+  border-radius: 4px;
+}
+
+.mc-page[data-structure="slate"] .mc-body th {
+  border-bottom: 1px solid color-mix(in oklab, var(--mc-accent) 55%, transparent);
+  background: var(--mc-surface);
+  color: var(--mc-surface-text);
+}
+
+.mc-page[data-structure="slate"] .mc-img {
+  outline: 1px solid color-mix(in oklab, var(--mc-text) 18%, transparent);
+  outline-offset: -1px;
+}
+
+.mc-page[data-structure="slate"] :is(.mc-sig-handle, .mc-body figcaption, .mc-footnote, .mc-cover-subtitle) {
+  color: color-mix(in oklab, var(--mc-text) 68%, var(--mc-bg));
+}
+
+.mc-page[data-structure="slate"] .mc-cover-rule {
+  display: block;
+  width: 56px;
+  height: 3px;
+  margin-top: 32px;
+  border-radius: 2px;
+  background: var(--mc-accent);
+}

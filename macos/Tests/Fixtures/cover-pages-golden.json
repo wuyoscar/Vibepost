@@ -217,6 +217,42 @@
     },
     "structure" : "journal"
   },
+  "linen" : {
+    "pageCount" : 7,
+    "roles" : [
+      "cover",
+      "end",
+      "cover"
+    ],
+    "shots" : {
+      "cover" : {
+        "lines" : [
+          "title 112 用 AI 读论文",
+          "title 112 的三个习惯",
+          "subtitle 28 先问再读，三周读完二十篇"
+        ],
+        "sha256" : "3d1b83e27555cd0f8faf5a1149ba13ad920403cae3ea388be09b52ed4eceda04"
+      },
+      "coverImage" : {
+        "lines" : [
+          "title 92 用 AI 读论文",
+          "title 92 的三个习惯",
+          "subtitle 28 先问再读，三周读完二十篇"
+        ],
+        "sha256" : "f218dc1c68d1e32100d96a2c4dd404834bc7b06a27dcc9b462e09647bb3024b7"
+      },
+      "end" : {
+        "lines" : [
+          "h2 43.52 下期预告",
+          "p 34 关注我，下期讲怎么用 AI 写综述。",
+          "p 34 觉得有用就收藏一下。",
+          "p 34 第 3 期"
+        ],
+        "sha256" : "474f0748971a4f99ea556bf240a3ee2052ebdf8b5920280fc61fb7d865293eb3"
+      }
+    },
+    "structure" : "linen"
+  },
   "neon" : {
     "pageCount" : 6,
     "roles" : [
@@ -399,6 +435,42 @@
     },
     "structure" : "scroll"
   },
+  "scholar" : {
+    "pageCount" : 6,
+    "roles" : [
+      "cover",
+      "end",
+      "cover"
+    ],
+    "shots" : {
+      "cover" : {
+        "lines" : [
+          "title 116 用 AI 读论文",
+          "title 116 的三个习惯",
+          "subtitle 30 先问再读，三周读完二十篇"
+        ],
+        "sha256" : "553b59fffe8858536702306674138805dfa9e5c8f06ab616cc4a2fb2882536f9"
+      },
+      "coverImage" : {
+        "lines" : [
+          "title 92 用 AI 读论文",
+          "title 92 的三个习惯",
+          "subtitle 30 先问再读，三周读完二十篇"
+        ],
+        "sha256" : "db10cc3e3447467aae778890de4184952727d556b14e26afd1e68ea341a38319"
+      },
+      "end" : {
+        "lines" : [
+          "h2 43.52 下期预告",
+          "p 34 关注我，下期讲怎么用 AI 写综述。",
+          "p 34 觉得有用就收藏一下。",
+          "p 34 第 3 期"
+        ],
+        "sha256" : "b8bc0c06999caaa83b6a3c90ac3e1e2cd1749b9231a817ae2e9fe4fb439753c9"
+      }
+    },
+    "structure" : "scholar"
+  },
   "scroll" : {
     "pageCount" : 6,
     "roles" : [
@@ -434,5 +506,78 @@
       }
     },
     "structure" : "scroll"
+  },
+  "slate" : {
+    "pageCount" : 6,
+    "roles" : [
+      "cover",
+      "end",
+      "cover"
+    ],
+    "shots" : {
+      "cover" : {
+        "lines" : [
+          "title 120 用 AI 读论文",
+          "title 120 的三个习惯",
+          "subtitle 30 先问再读，三周读完二十篇"
+        ],
+        "sha256" : "9ac775dcfac39f10181678b421d716c1a097a1f12e5211cf0ea068c80bcfc658"
+      },
+      "coverImage" : {
+        "lines" : [
+          "title 96 用 AI 读论文",
+          "title 96 的三个习惯",
+          "subtitle 30 先问再读，三周读完二十篇"
+        ],
+        "sha256" : "232e5d9545b1601843e4f3df1ab589ebe11dc7f579a1c96faeb0e94ab62ec68b"
+      },
+      "end" : {
+        "lines" : [
+          "h2 44.200001 下期预告",
+          "p 34 关注我，下期讲怎么用 AI 写综述。",
+          "p 34 觉得有用就收藏一下。",
+          "p 34 第 3 期"
+        ],
+        "sha256" : "ae8980ce50c0faffcd15a22ce4e8acd75f716493906c6ef4825900b99a7250c7"
+      }
+    },
+    "structure" : "slate"
+  },
+  "swiss" : {
+    "pageCount" : 6,
+    "roles" : [
+      "cover",
+      "end",
+      "cover"
+    ],
+    "shots" : {
+      "cover" : {
+        "lines" : [
+          "title 132 用 AI 读",
+          "title 132 论文的三",
+          "title 132 个习惯",
+          "subtitle 30 先问再读，三周读完二十篇"
+        ],
+        "sha256" : "8f155c9fef72af6125ae2b737cc8e9798b237954b0f8e2ca0d0ad2de5b485dbb"
+      },
+      "coverImage" : {
+        "lines" : [
+          "title 96 用 AI 读论文",
+          "title 96 的三个习惯",
+          "subtitle 30 先问再读，三周读完二十篇"
+        ],
+        "sha256" : "dcc0539aa29b2d91f3f4f873037e610e3f48c2dbf6abc064d9f745d75b509c03"
+      },
+      "end" : {
+        "lines" : [
+          "h2 44.880001 下期预告",
+          "p 34 关注我，下期讲怎么用 AI 写综述。",
+          "p 34 觉得有用就收藏一下。",
+          "p 34 第 3 期"
+        ],
+        "sha256" : "f0a1fb78f2d87a97c011c629154361f8ceae5af55384c3a22c05ec00b8f2de78"
+      }
+    },
+    "structure" : "swiss"
   }
 }
