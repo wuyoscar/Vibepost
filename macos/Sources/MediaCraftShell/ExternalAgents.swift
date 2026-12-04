@@ -46,6 +46,8 @@ final class ExternalAgents: @unchecked Sendable {
     private static let imageLimit = 20
     /// 一次插图读进来的图片一共最多这么大（base64 之后整个交给页面）
     private static let importByteLimit = 60 * 1024 * 1024
+    /// 关着开关被外部 Agent 连续试连时，通知页面的最小间隔（秒）
+    private static let refusalInterval: TimeInterval = 5
 
     private struct ExportTarget {
         let directory: URL
@@ -61,6 +63,7 @@ final class ExternalAgents: @unchecked Sendable {
     private var clients: [Int: LineChannel] = [:]
     private var nextClient = 0
     private var exports: [String: ExportTarget] = [:]
+    private var lastRefusalAt: TimeInterval?
     private var sink: Sink?
     private var page: Page?
 
@@ -124,17 +127,23 @@ final class ExternalAgents: @unchecked Sendable {
         let channel = LineChannel(descriptor: descriptor)
         let sameUser = UnixSocket.peerUserID(descriptor) == configuration?.peerUserID
         // 查开关与登记在同一次加锁里：关开关、停止监听时不会漏掉正在接进来的连接
-        let (id, refusal) = lock.withLock { () -> (Int, String?) in
-            guard sameUser else { return (0, Self.refusedUser) }
-            guard listener != nil else { return (0, Self.refusedStopped) }
-            guard enabled else { return (0, Self.refusedDisabled) }
+        let (id, refusal, notifyRefused) = lock.withLock { () -> (Int, String?, Sink?) in
+            guard sameUser else { return (0, Self.refusedUser, nil) }
+            guard listener != nil else { return (0, Self.refusedStopped, nil) }
+            guard enabled else {
+                let now = ProcessInfo.processInfo.systemUptime
+                let shouldNotify = lastRefusalAt.map { now - $0 >= Self.refusalInterval } ?? true
+                if shouldNotify { lastRefusalAt = now }
+                return (0, Self.refusedDisabled, shouldNotify ? sink : nil)
+            }
             nextClient += 1
             clients[nextClient] = channel
-            return (nextClient, nil)
+            return (nextClient, nil, nil)
         }
         if let refusal {
             try? channel.send(["error": refusal])
             channel.close()
+            notifyRefused?(Self.json(["type": "refused", "reason": "disabled"]))
             return
         }
         try? channel.send(["ready": true])
@@ -274,6 +283,9 @@ final class ExternalAgents: @unchecked Sendable {
             "enabled": enabled,
             "clients": count,
             "command": configuration.map { "claude mcp add mediacraft -- \"\($0.serverPath)\"" } ?? NSNull(),
+            "agyCommand": configuration.map { "agy mcp add mediacraft -- \"\($0.serverPath)\"" } ?? NSNull(),
+            "codexCommand": configuration.map { "codex mcp add mediacraft -- \"\($0.serverPath)\"" } ?? NSNull(),
+            "mcpConfig": configuration.map { ["mcpServers": ["mediacraft": ["command": $0.serverPath]]] } ?? NSNull(),
         ]
     }
 
@@ -284,6 +296,7 @@ final class ExternalAgents: @unchecked Sendable {
         try JSONSerialization.data(withJSONObject: ["allowExternalAgents": value]).write(to: configuration.settingsFile, options: .atomic)
         let open = lock.withLock { () -> [LineChannel] in
             enabled = value
+            if value { lastRefusalAt = nil }
             return value ? [] : Array(clients.values)
         }
         for channel in open {

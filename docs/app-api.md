@@ -719,13 +719,13 @@ images:                             # 可省：图片编号 → 路径（自带�
 | `log()` | 外部 Agent 的操作（App 开着期间，最近 50 个，旧的在前） | `MCPLogEntry[]` |
 | `undo(id)` | 撤销其中一个（与点那一行的「撤销」相同）：只撤这一个，之后的改动保留；改过的东西之后又被改过（同一处正文、同样的设置、同一张图）时 reject 并说明原因。没有撤销的（新建、打开、导出、发送）或已经撤销过的 reject | — |
 
-`MCPStatus`：`{ available, enabled, clients, command }`：`available` 是壳在不在监听，`clients` 是连着几个，`command` 是「复制接入命令」复制的那一行（`claude mcp add mediacraft -- "<App 里的 mediacraft-mcp>"`）。
+`MCPStatus`：`{ available, enabled, clients, command, agyCommand?, codexCommand?, mcpConfig?, claudeConfig?, codexConfig? }`：`available` 是壳在不在监听，`clients` 是连着几个，`command` 是默认 Claude Code 接入命令（`claude mcp add mediacraft -- "<App 里的 mediacraft-mcp>"`），`agyCommand` 是 Antigravity 接入命令（`agy mcp add ... mediacraft -- ...`，Windows 上 `--env ELECTRON_RUN_AS_NODE=1` 在服务名之前），`codexCommand` 是 macOS 的 `codex mcp add` 命令，`mcpConfig`（及 Windows 兼容别名 `claudeConfig`）是标准 `{ mcpServers: { mediacraft: ... } }` JSON 配置（可用于 `~/.gemini/config/mcp_config.json` 等），`codexConfig` 是 Windows 的 Codex TOML 配置片段。
 
 `MCPLogEntry`：`{ id, text, draftId, at, undone, undoable }`，`text` 同 AI 会话里动作行的写法（「换成主题「纯黑」」「卡片内容改写（120 字）」「导出整组卡片 ZIP：/Users/…/周末.zip」……），`at` 是毫秒时间戳，`undoable` 是现在还能不能撤销。
 
 **改稿子的调用**每个都是撤销历史里的一步（⌘Z），同时记一条可以单独撤销的操作；只看、只改这次 Agent 会话认定的那篇（它新建、打开的，没有时是它第一次看、改稿子时正在编辑的那篇；按会话编号记在 sessionStorage 的 `mediacraft.mcp.working`，重连、页面重新载入都还在）：用户在 App 里切到别的稿子后，看稿、改稿、出图、导出、发送的工具都报错，说明用 `open_draft` 接着改。工具调用与 `undo` 排在一个队列里一次做一件。内置说明书照 App API 的规矩拒绝。
 
-**界面**：有连接时顶栏出现「外部 Agent」（点开切到 AI 助手、展开操作记录）；AI 助手里「外部 Agent 的操作」一行一个，行尾「撤销」；AI 助手的设置里是开关、接入命令与「复制接入命令」。
+**界面**：有连接时顶栏出现「外部 Agent」（点开切到 AI 助手、展开操作记录）；AI 助手里「外部 Agent 的操作」一行一个，行尾「撤销」；AI 助手的设置里是开关、客户端切换标签（Claude Code / Antigravity / Codex / JSON 配置）、接入命令与复制按钮。开关关闭时若同一用户的外部 Agent 尝试连接，会弹出非侵入提示「外部 Agent 尝试连接（已拦截）· 去打开」，点它只跳转到 AI 助手 › AI 设置并滚到开关位置，不会自动开启。
 
 ### 页面与壳之间（原生桥）
 
@@ -737,7 +737,7 @@ images:                             # 可省：图片编号 → 路径（自带�
 | `mcp/settings` | `{ enabled }` | `MCPStatus` |
 | `mcp/write?request=<凭据>&name=<文件名>` | 文件本体 | 外部 Agent 的导出：写进这次 `export` 调用登记的目录（凭据只在这次调用进行中有效，页面自己选不了目录），文件名只取最后一段；同名文件已经有了且没给 `overwrite: true` 时失败。返回 `{ path, name }` |
 
-壳 → 页面：外部 Agent 的每个请求，壳调用页面的 `window.MediaCraftMCP.handle(JSON 文本)`（页面还在载入时等它准备好，最多 30 秒），收到 `{ result }` 或 `{ error }`（JSON 文本）。请求是 `{ session, method: "tools/list" | "tools/call", params, files?, exportRequest? }`：`session` 是 `mediacraft-mcp` 这次会话的编号（重连不变）；`files` 是壳按 `import_images` 的路径读好、校验过的图片（`[{ path, name, type, data（base64）}]`，页面不自己读本机文件）；`exportRequest` 是 `export` 的凭据。连接数变化时派发 `window` 上的 `mediacraft:native-mcp` 事件，`detail` 是 `{ type: "clients", count }`。
+壳 → 页面：外部 Agent 的每个请求，壳调用页面的 `window.MediaCraftMCP.handle(JSON 文本)`（页面还在载入时等它准备好，最多 30 秒），收到 `{ result }` 或 `{ error }`（JSON 文本）。请求是 `{ session, method: "tools/list" | "tools/call", params, files?, exportRequest? }`：`session` 是 `mediacraft-mcp` 这次会话的编号（重连不变）；`files` 是壳按 `import_images` 的路径读好、校验过的图片（`[{ path, name, type, data（base64）}]`，页面不自己读本机文件）；`exportRequest` 是 `export` 的凭据。连接数变化时派发 `window` 上的 `mediacraft:native-mcp` 事件，`detail` 是 `{ type: "clients", count }`；当同一用户（或 Windows 上已通过令牌认证）的外部 Agent 在开关关闭时尝试连接，壳按 5 秒限频派发 `{ type: "refused", reason: "disabled" }`。
 
 ### 图文尺寸与排版密度
 

@@ -101,6 +101,7 @@ class McpService {
     this.exports = new Map();
     this.enabled = false;
     this.server = null;
+    this.lastRefusalAt = -Infinity;
     this.owner = crypto.randomUUID();
     this.token = crypto.randomBytes(32).toString('hex');
     this.disposed = false;
@@ -144,12 +145,16 @@ class McpService {
   status() {
     const args = [this.helperPath, '--data-dir', this.dataDir, '--app', this.executable, ...this.appArgs.flatMap(arg => ['--app-arg', arg])];
     const quote = text => "'" + String(text).replace(/'/g, "''") + "'";
-    // --env is variadic; the server name must precede it or becomes an env value.
-    const command = `claude mcp add mediacraft --transport stdio --env ELECTRON_RUN_AS_NODE=1 -- ${[this.executable, ...args].map(quote).join(' ')}`;
+    const quoted = [this.executable, ...args].map(quote).join(' ');
+    // --env is variadic in claude; the server name must precede it or becomes an env value.
+    const command = `claude mcp add mediacraft --transport stdio --env ELECTRON_RUN_AS_NODE=1 -- ${quoted}`;
+    // In agy, flags must precede the server name.
+    const agyCommand = `agy mcp add --env ELECTRON_RUN_AS_NODE=1 mediacraft -- ${quoted}`;
     const claudeConfig = { mcpServers: { mediacraft: { command: this.executable, args, env: { ELECTRON_RUN_AS_NODE: '1' } } } };
+    const mcpConfig = claudeConfig;
     const toml = value => JSON.stringify(String(value));
     const codexConfig = `[mcp_servers.mediacraft]\ncommand = ${toml(this.executable)}\nargs = [${args.map(toml).join(', ')}]\nenv = { ELECTRON_RUN_AS_NODE = "1" }\n`;
-    return { available: Boolean(this.server && !this.disposed), enabled: this.enabled, clients: this.clients.size, command, claudeConfig, codexConfig };
+    return { available: Boolean(this.server && !this.disposed), enabled: this.enabled, clients: this.clients.size, command, agyCommand, mcpConfig, claudeConfig, codexConfig };
   }
 
   async setEnabled(enabled) {
@@ -158,6 +163,7 @@ class McpService {
     await fs.mkdir(this.dataDir, { recursive: true });
     await atomicJSON(this.settingsFile, { allowExternalAgents: enabled });
     this.enabled = enabled;
+    if (enabled) this.lastRefusalAt = -Infinity;
     if (!enabled) {
       this.exports.clear();
       for (const socket of this.clients) { socket.end(JSON.stringify({ error: DISABLED }) + '\n'); socket.destroySoon(); }
@@ -190,7 +196,18 @@ class McpService {
         if (!authenticated) {
           clearTimeout(timer);
           if (!sameToken(request?.auth, this.token)) { socket.end(JSON.stringify({ error: '只允许这台 Windows 上的当前用户连接 Vibepost（认证失败）' }) + '\n'); socket.destroySoon(); return; }
-          if (!this.enabled || this.disposed || !this.server) { socket.end(JSON.stringify({ error: DISABLED }) + '\n'); socket.destroySoon(); return; }
+          if (!this.enabled || this.disposed || !this.server) {
+            if (!this.enabled && !this.disposed && this.server) {
+              const now = performance.now();
+              if (now - this.lastRefusalAt >= 5000) {
+                this.lastRefusalAt = now;
+                this.emit({ type: 'refused', reason: 'disabled' });
+              }
+            }
+            socket.end(JSON.stringify({ error: DISABLED }) + '\n');
+            socket.destroySoon();
+            return;
+          }
           if (this.clients.size >= 32) { socket.end(JSON.stringify({ error: '外部 Agent 连接太多' }) + '\n'); socket.destroySoon(); return; }
           authenticated = true;
           this.clients.add(socket);

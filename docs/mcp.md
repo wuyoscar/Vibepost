@@ -1,6 +1,6 @@
 # MCP 服务：让外部 Agent 操作 Vibepost
 
-Vibepost 自带一个 MCP 服务。任何会说 MCP（stdio）的 Agent 都能经它操作正在运行的 App：终端里的 Claude Code、Codex，Claude Desktop、Cursor 这类桌面客户端，或你自己写的程序。
+Vibepost 自带一个 MCP 服务。任何会说 MCP（stdio）的 Agent 都能经它操作正在运行的 App：终端里的 Claude Code、Antigravity（AGY）、Codex，Claude Desktop、Cursor 这类桌面客户端，或你自己写的程序。
 
 它能做的事：列出、新建（也能照模板）、打开稿子，写卡片内容、标题与小红书正文，插片段，换主题、配色、字体与版式，从本机路径插图，出图看每一页，导出 PNG / ZIP / 长图到指定文件夹，发送到 iPhone。和 App API（[app-api.md](app-api.md)）是同一套能力与校验：工具在页面里只经 `window.mediacraft` 执行，改动马上出现在 App 里。App 里的 AI 助手是另一条路（App 自己启动本机的 Claude Code 或 Codex），见 [app-api.md 的 ai 一节](app-api.md#aiai-会话本机-claude-code-或-codex)。
 
@@ -29,6 +29,30 @@ claude mcp add mediacraft -- "/Applications/Vibepost.app/Contents/MacOS/mediacra
 
 ```sh
 ln -s "$PWD/skills/vibepost" ~/.claude/skills/vibepost
+```
+
+### Antigravity（AGY）
+
+```sh
+agy mcp add mediacraft -- "/Applications/Vibepost.app/Contents/MacOS/mediacraft-mcp"
+```
+
+也可以在 App 里切到「外部 Agent（MCP）› Antigravity」复制当前安装位置的命令。注意 `agy mcp add` 的选项（如 `--env`）必须写在服务名 `mediacraft` 之前（与 `claude mcp add` 相反）。
+
+如果想手动配置，可在 Antigravity 里点 `Additional Options (...) > MCP Servers`，或直接编辑 `~/.gemini/config/mcp_config.json`（与 App 里「JSON 配置」标签页复制出的内容相同）：
+
+```json
+{
+  "mcpServers": {
+    "mediacraft": { "command": "/Applications/Vibepost.app/Contents/MacOS/mediacraft-mcp" }
+  }
+}
+```
+
+登记之后，Antigravity 里会看到 `mcp_mediacraft_*` 这些工具（例如 `mcp_mediacraft_create_draft`、`mcp_mediacraft_render_pages`）。把配套技能装进 Antigravity（全局，或放到工作区的 `.agents/skills/vibepost`）：
+
+```sh
+ln -s "$PWD/skills/vibepost" ~/.gemini/config/skills/vibepost
 ```
 
 ### Codex
@@ -85,9 +109,13 @@ codex exec \
 
 ### Windows 接入
 
-Windows 版同样先在 AI 助手 › 设置打开「允许外部 Agent 连接」，默认关闭。点击「复制接入命令」得到按实际安装位置生成的 PowerShell 命令：它登记 bundled Electron 可执行文件与 `resources/mcp/stdio.cjs`，并为这个 MCP 进程设置 `ELECTRON_RUN_AS_NODE=1`。服务不要求另装 Node。开发环境的命令另带 `--app-arg` 指向 `windows/`，打包后的命令直接使用 `Vibepost.exe`。
+Windows 版同样先在 AI 助手 › 设置打开「允许外部 Agent 连接」，默认关闭。在「外部 Agent（MCP）」的客户端标签页里按需要切换并复制：
 
-Codex 点击同一区域的「复制 Codex 配置」，将 TOML 片段合并到已有的 `config.toml`，再重启 Codex。其他 stdio 客户端可通过 App API `await mediacraft.mcp.status()` 获取 `claudeConfig` JSON 或 `codexConfig` TOML。两者都包括 `--data-dir`，以便连接同一份稿件数据。App 只复制内容，不写入或覆盖 Claude/Codex 的全局配置。配置结构示例（路径换成 App 实际返回的值）：
+- **Claude Code**：点击「复制接入命令」得到按实际安装位置生成的 PowerShell 命令：它登记 bundled Electron 可执行文件与 `resources/mcp/stdio.cjs`，并为这个 MCP 进程设置 `ELECTRON_RUN_AS_NODE=1`。服务不要求另装 Node。开发环境的命令另带 `--app-arg` 指向 `windows/`，打包后的命令直接使用 `Vibepost.exe`。
+- **Antigravity**：切换到「Antigravity」标签页复制 `agy mcp add --env ELECTRON_RUN_AS_NODE=1 mediacraft -- ...`（`--env` 等选项必须放在服务名 `mediacraft` 之前），或在「JSON 配置」标签页复制标准 JSON 写进 `~/.gemini/config/mcp_config.json`。
+- **Codex**：切换到「Codex」标签页点击「复制 Codex 配置」，将 TOML 片段合并到已有的 `config.toml`，再重启 Codex。
+
+其他 stdio 客户端可通过 App API `await mediacraft.mcp.status()` 获取 `agyCommand`、`mcpConfig` / `claudeConfig` JSON 或 `codexConfig` TOML。两者都包括 `--data-dir`，以便连接同一份稿件数据。App 只复制内容，不写入或覆盖全局配置。配置结构示例（路径换成 App 实际返回的值）：
 
 ```json
 {
@@ -214,7 +242,7 @@ Agent（MCP 客户端）──stdio（JSON-RPC）── mediacraft-mcp ──Uni
 ## 安全
 
 - 套接字文件权限 0600，只有自己能连；连进来的进程还要是同一个用户（`getpeereid`），不是就拒绝并说明原因。
-- **「允许外部 Agent 连接」**（AI 助手 › 设置，默认关，存在 `mcp.json`）：本机任何同一用户的进程都能连这个套接字，所以要你自己打开；关着时新连接被拒绝，关掉时已连着的先收到原因再断开，Agent 看到的是「Vibepost 里没有打开「允许外部 Agent 连接」」。
+- **「允许外部 Agent 连接」**（AI 助手 › 设置，默认关，存在 `mcp.json`）：本机任何同一用户的进程都能连这个套接字，所以要你自己打开；关着时新连接被拒绝，关掉时已连着的先收到原因再断开，Agent 看到的是「Vibepost 里没有打开「允许外部 Agent 连接」」。同一用户的外部 Agent 在开关关闭时尝试连接，App 右上角会出现一条非侵入提醒（「外部 Agent 尝试连接（已拦截）· 去打开」，5 秒限频）；点它只会打开 AI 助手 › AI 设置并滚到开关位置，绝不会自动打开开关，仍由你显式开启。
 - 有外部 Agent 连着时每个窗口的顶栏都出现「外部 Agent」；它每个改稿子的调用都是撤销历史里的一步（⌘Z），同时列进那个窗口 AI 助手里的「外部 Agent 的操作」，每行可以单独撤销（之后的改动保留）；新建、打开、导出、发送也列进去（没有撤销）。
 - **一个窗口一篇稿子**：它新建的稿子开在一个新窗口里（放到前面但不抢你正在打字的窗口的键盘焦点），不替换你正在看的窗口；`open_draft` 打开的那篇已经在哪个窗口里开着就用那个窗口，没开就开一个新窗口。
 - 它只看、只改自己认定的那篇（新建、打开的那篇；没有时是它第一次看、改稿子时最前面那个窗口正开着的那篇），认定由 App 记着（断开重连、页面重新载入都还在），它的请求交给开着那篇的窗口。你在那个窗口里切到别的稿子、或关掉了那个窗口后，那篇不在任何窗口里开着，它的看稿、改稿、出图、导出、发送都报错，要它先 `open_draft`，不会改错稿子。几个 Agent 同时连着时各改各的。
@@ -224,7 +252,7 @@ Agent（MCP 客户端）──stdio（JSON-RPC）── mediacraft-mcp ──Uni
 
 ## 工具
 
-工具全名在 Claude Code 里是 `mcp__mediacraft__<名字>`。标 ★ 的和 AI 助手里 Claude 用的是同一个工具（`src/ai/tools.js`），其余在 `src/mcp/tools.js`。
+工具全名在 Claude Code 里是 `mcp__mediacraft__<名字>`，在 Antigravity 里是 `mcp_mediacraft_<名字>`。标 ★ 的和 AI 助手里用的是同一个工具（`src/ai/tools.js`），其余在 `src/mcp/tools.js`。
 
 | 工具 | 做什么 |
 | --- | --- |
