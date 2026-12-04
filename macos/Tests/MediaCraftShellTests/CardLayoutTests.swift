@@ -195,4 +195,68 @@ struct CardLayoutTests {
         #expect((result?["median"] as? Double ?? 9999) < 500, "两万字出一次图用了 \(result?["median"] ?? 0) 毫秒")
         #expect(harness.pageErrors == [])
     }
+
+    @Test("标签列表按最长标签放宽列宽（短标签保持 104px，中长标签单行不折）；列表隐藏 .mc-marker 时正文不塌成窄列")
+    func badgeColumnWidthsAndFlexListHiddenMarker() async throws {
+        let harness = ShellHarness()
+        try await harness.load()
+        let result = try await harness.evaluate(Self.setup + """
+            // 1. 标签列表：短标签 vs 中长标签
+            const md = [
+              ":::标签列表",
+              "- [原则] 短标签测试",
+              ":::",
+              "",
+              ":::标签列表",
+              "- [Tue, Dec 8 · S610] 主题演讲与讨论",
+              "- [Wed, Dec 9] 海报展示",
+              ":::",
+              "",
+              "- 列表第一项，用来验证隐藏编号后正文仍然撑满整行宽度，不会塌成竖排窄列。",
+              "- 列表第二项。",
+            ].join("\\n");
+            await mc.drafts.update({
+              markdown: md,
+              cardCss: ".mc-marker { display: none; }",
+            });
+            const { views } = await mc.render.offscreen();
+            const host = views[0];
+            Object.assign(host.style, { position: "fixed", left: "-20000px", top: "0", width: "864px", height: "1152px" });
+            document.body.append(host);
+            try {
+              const shadow = host.shadowRoot;
+              const lists = [...shadow.querySelectorAll(".mc-rows")];
+              const shortChars = lists[0]?.style.getPropertyValue("--mc-badge-chars");
+              const longChars = lists[1]?.style.getPropertyValue("--mc-badge-chars");
+              const shortBadge = lists[0]?.querySelector(".mc-badge");
+              const longBadge = lists[1]?.querySelector(".mc-badge");
+              const shortCol = lists[0]?.querySelector("li") ? getComputedStyle(lists[0].querySelector("li")).gridTemplateColumns.split(" ")[0] : "";
+              const longCol = lists[1]?.querySelector("li") ? getComputedStyle(lists[1].querySelector("li")).gridTemplateColumns.split(" ")[0] : "";
+              const bodyRect = shadow.querySelector(".mc-body").getBoundingClientRect();
+              const itemRect = shadow.querySelector(".mc-list > li > .mc-item").getBoundingClientRect();
+              return {
+                shortChars: Number(shortChars),
+                longChars: Number(longChars),
+                shortCol: parseFloat(shortCol),
+                longCol: parseFloat(longCol),
+                shortBadgeHeight: Math.round(shortBadge.getBoundingClientRect().height),
+                longBadgeHeight: Math.round(longBadge.getBoundingClientRect().height),
+                longBadgeWidth: Math.round(longBadge.getBoundingClientRect().width),
+                itemWidthRatio: Math.round((itemRect.width / bodyRect.width) * 100),
+              };
+            } finally {
+              host.remove();
+            }
+        """) as? [String: Any]
+        await harness.tearDown()
+
+        #expect(result?["shortChars"] as? Int == 4, "两个汉字按 4 算")
+        #expect((result?["longChars"] as? Int ?? 0) >= 17)
+        #expect(result?["shortCol"] as? Double == 104, "短标签保持 104px")
+        #expect((result?["longCol"] as? Double ?? 0) > 150, "中长标签动态放宽")
+        #expect(result?["shortBadgeHeight"] as? Int == 29, "短标签胶囊高度不变")
+        #expect((result?["longBadgeHeight"] as? Int ?? 99) <= 34, "中长标签单行不折成两行")
+        #expect((result?["itemWidthRatio"] as? Int ?? 0) >= 95, "隐藏 .mc-marker 后 .mc-item 占满正文宽")
+        #expect(harness.pageErrors == [])
+    }
 }
