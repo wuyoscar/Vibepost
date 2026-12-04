@@ -104,7 +104,7 @@ struct AIToolsTests {
         #expect(fake.response(0, "m2")?["subtype"] as? String == "success", "通知也回一个空结果")
         let tools = ((Self.answer(fake, "m3")?["mcp_response"] as? [String: Any])?["result"] as? [String: Any])?["tools"] as? [[String: Any]] ?? []
         #expect(tools.map { $0["name"] as? String ?? "" } == [
-            "get_draft", "get_pages", "view_page", "set_theme", "set_style", "set_mode", "insert_page_break", "remove_page_break",
+            "get_draft", "get_pages", "fit_pages", "view_page", "set_theme", "set_style", "set_mode", "insert_page_break", "remove_page_break",
             "move_section", "set_card_css", "restyle_block", "insert_section", "move_image", "insert_image", "resize_image", "crop_image", "propose_images", "generate_image",
             "save_writing_manual", "list_templates", "create_draft_from_template",
         ])
@@ -654,6 +654,57 @@ struct AIToolsTests {
         #expect(reopened == ["已插入配图「柳树.png」", "插入配图「湖面.png」", "插入配图「本地.png」"], "候选随会话保存")
         #expect(stored.count == 3, "原图存在 AI 目录的 .candidates 里")
         #expect(!inWorkingCopy, "不放进 claude 的工作目录")
+        #expect(harness.pageErrors == [])
+    }
+
+    @Test("fit_pages 自动消除轻微溢出孤页且单步可撤销；get_pages 识别 :::组件；set_card_css 文档说明列表结构")
+    func fitPagesAndPagesSummaryContainers() async throws {
+        let fake = try FakeClaude()
+        defer { fake.remove() }
+        let harness = ShellHarness(terminalPath: [fake.directory], onboarding: false)
+        try await harness.load()
+        let setup = try await harness.evaluate(Self.helpers + """
+            // 构造刚好溢出 1 短段到第 2 页的稿子，验证 fit_pages 能在安全范围内收紧回 1 页
+            let md = "";
+            let beforePages = 0;
+            for (let count = 3; count <= 10; count += 1) {
+              const paras = Array.from({ length: count }, (_, i) => `第${i + 1}段：把写好的内容排成卡片，检查每页的留白与分页是否合适。`);
+              md = `# 标题\\n\\n:::提示\\n这是一条提示组件。\\n:::\\n\\n${paras.join("\\n\\n")}`;
+              await mc.drafts.create({ markdown: md, fontSize: 34, lineHeight: 1.9, blockGap: 0.75 });
+              beforePages = (await mc.render.pages()).length;
+              if (beforePages === 2) break;
+            }
+            const cssDesc = window.MediaCraftAITools.list().find((t) => t.name === "set_card_css")?.description ?? "";
+            return { beforePages, cssDesc };
+        """) as? [String: Any]
+        let beforePages = setup?["beforePages"] as? Int ?? 0
+        try fake.script([
+            StreamJSON.initEvent(),
+            StreamJSON.toolCall("g1", "get_pages"),
+            StreamJSON.toolCall("f1", "fit_pages", ["targetPages": max(1, beforePages - 1)]),
+        ] + Self.tail("已适配"))
+        let result = try await harness.evaluate("""
+            await mc.ai.send("帮我适配页数");
+            const after = await mc.drafts.current();
+            const afterPages = (await mc.render.pages()).length;
+            const actionCount = (await actions()).length;
+            await mc.drafts.undo();
+            const undone = await mc.drafts.current();
+            return { afterPages, blockGap: after.blockGap, lineHeight: after.lineHeight, actionCount, undoneGap: undone.blockGap };
+        """) as? [String: Any]
+        await harness.tearDown()
+
+        let cssDesc = setup?["cssDesc"] as? String ?? ""
+        #expect(cssDesc.contains(".mc-list > li") && cssDesc.contains(".mc-marker") && cssDesc.contains(".mc-item"))
+        let pagesText = Self.toolText(fake, "g1")
+        #expect(pagesText.contains("组件「提示」"), "get_pages 正确识别 :::组件：\(pagesText)")
+        let fitText = Self.toolText(fake, "f1")
+        #expect(fitText.contains("自动适配版面"), "fit_pages 返回改动说明：\(fitText)")
+        #expect(beforePages == 2)
+        #expect((result?["afterPages"] as? Int ?? 99) == 1, "压缩到目标页数")
+        #expect((result?["blockGap"] as? Double ?? 1) < 0.75 || (result?["lineHeight"] as? Double ?? 2) < 1.9)
+        #expect(result?["actionCount"] as? Int == 1, "单次可撤销动作")
+        #expect(result?["undoneGap"] as? Double == 0.75, "撤销后恢复原段距")
         #expect(harness.pageErrors == [])
     }
 

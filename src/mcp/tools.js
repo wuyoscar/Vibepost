@@ -106,8 +106,21 @@
         if (fields.length) await mc().drafts.update(Object.fromEntries(fields.map((field) => [field, draft[field]])), { undoable: true });
       },
     });
-    const pages = next.mode === "cards" ? (await mc().render.pages()).length : 0;
-    return `已更新：${parts.join("、")}。${pages ? `现在排成 ${pages} 页，用 render_pages 看看效果。` : "长文模式，没有分页。"}`;
+    const pages = next.mode === "cards" ? await mc().render.pages() : [];
+    if (!pages.length) return `已更新：${parts.join("、")}。长文模式，没有分页。`;
+    const perPage = pages.map((page, index) => {
+      if (page.role === "cover") return `第${index + 1}页 封面`;
+      const { top, bottom } = page.contentBounds;
+      const used = Math.max(top, ...page.items.map((item) => item.y + item.height));
+      const pct = Number.isFinite(page.fill) ? Math.round(page.fill * 100) : Math.round(((used - top) / (bottom - top || 1)) * 100);
+      const role = page.role === "end" ? "结尾 " : "";
+      const warn = page.issues?.length ? " ⚠" : "";
+      return `第${index + 1}页 ${role}${pct}%${warn}`;
+    }).join(" · ");
+    const issues = pages.flatMap((page, index) => (page.issues ?? []).map((issue) => `  第 ${index + 1} 页 ⚠ ${issue.text}`));
+    const lines = [`已更新：${parts.join("、")}。现在排成 ${pages.length} 页（${perPage}）。`];
+    if (issues.length) lines.push(...issues);
+    return lines.join("\n");
   }
 
   // ===== 写作手册（补充题材的口味：内置的几份 + 用户自己的，后者由壳 WritingManuals.swift 读 App 支持目录里的文件）=====
