@@ -199,6 +199,44 @@ test('App startup removes inherited Electron Node mode and passes the requested 
   } finally { if (before === undefined) delete process.env.ELECTRON_RUN_AS_NODE; else process.env.ELECTRON_RUN_AS_NODE = before; }
 });
 
+test('listing tools does not open the App once a list is remembered; a tool call does', async t => {
+  await fs.mkdir(scratch, { recursive: true });
+  const directory = await fs.mkdtemp(path.join(scratch, 'case-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const toolsFile = path.join(directory, 'tools.json');
+  // The real link reports a closed App as notRunning when told not to launch; a refusal is not that.
+  const real = new AppLink({ dataDir: directory, launch: () => { throw new Error('must not launch'); } }); t.after(() => real.close());
+  await assert.rejects(real.call('tools/list', {}, { launching: false }), error => error.notRunning === true);
+  let running = false, launches = 0, tools = [{ name: 'list_drafts' }];
+  const link = {
+    async call(method, params, { launching = true } = {}) {
+      if (!running) { if (!launching) throw Object.assign(new Error('not running'), { notRunning: true }); launches += 1; running = true; }
+      return method === 'tools/list' ? { tools } : { content: [{ type: 'text', text: 'ok' }] };
+    },
+    async callIfRunning(method, params) { try { return await this.call(method, params, { launching: false }); } catch { return null; } },
+    close() {},
+  };
+  // One client session: a fresh server, some requests, then it ends.
+  const session = async (...requests) => {
+    const out = [], server = new MCPServer({ link, toolsFile, output: value => out.push(value) });
+    requests.forEach(([method, params = {}], index) => server.receive(JSON.stringify({ jsonrpc: '2.0', id: index + 1, method, params })));
+    await server.close(); return out.map(message => message.result ?? message.error);
+  };
+  const names = value => value.tools.map(tool => tool.name);
+  // Fresh install: nothing remembered, the App is opened once to ask.
+  assert.deepEqual(names((await session(['tools/list']))[0]), ['list_drafts']); assert.equal(launches, 1);
+  // Later client starts with the App closed: the remembered list, no launch.
+  running = false; tools = [{ name: 'list_drafts' }, { name: 'fit_pages' }];
+  assert.deepEqual(names((await session(['tools/list']))[0]), ['list_drafts']); assert.equal(launches, 1);
+  // A tool call opens it, and the remembered list is refreshed from the App that is now running.
+  const [listed, called] = await session(['tools/list'], ['tools/call', { name: 'list_drafts' }]);
+  assert.deepEqual(names(listed), ['list_drafts']); assert.equal(called.content[0].text, 'ok'); assert.equal(launches, 2);
+  assert.deepEqual(names(JSON.parse(await fs.readFile(toolsFile, 'utf8'))), ['list_drafts', 'fit_pages']);
+  // A refusal (external agents turned off) is reported, not papered over with the remembered list.
+  link.call = async () => { throw Object.assign(new Error(DISABLED), { refused: true }); };
+  assert.match((await session(['tools/list']))[0].message, new RegExp(DISABLED.slice(0, 8)));
+});
+
 test('queued cancellation skips mutation and ping stays responsive', async () => {
   let release; const blocked = new Promise(resolve => { release = resolve; }); const sent = [], calls = [];
   const server = new MCPServer({ link: { async call(method, params) { calls.push(params.name); if (params.name === 'first') await blocked; return { ok: true }; }, async callIfRunning() { return null; }, close() {} }, output: message => sent.push(message) });

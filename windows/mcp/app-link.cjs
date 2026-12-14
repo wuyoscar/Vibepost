@@ -84,6 +84,8 @@ class AppLink {
     this.close();
     try { this.channel = await this.connectOnce(launching ? 10000 : 5000); return this.channel; }
     catch (error) {
+      // Not launching: the caller decides what to do when the App is not there (a refusal is still reported as such).
+      if (!launching && !error.refused) error.notRunning = true;
       if (error.refused || !launching) throw error;
       // Reconnection is only before sending a request. A sent request is never replayed.
       await this.launch();

@@ -3,7 +3,8 @@ import Foundation
 /// `mediacraft-mcp` 到正在运行的 MediaCraft 的连接：Unix 域套接字，每行一条 JSON。
 /// 连上后 App 先回一行：`{ "ready": true }`，或拒绝的原因 `{ "error": "…" }`（没有打开「允许外部 Agent 连接」、不是同一个用户）后断开。
 /// 之后发 `{ id, session, method, params }`，App 回 `{ id, result }` 或 `{ id, error }`；App 要断开时先发一行 `{ "error": "…" }` 说明原因。
-/// 连不上（App 没开）时先打开 App（`launch`），再等它的套接字出现，最多等 `launchTimeout`。
+/// 连不上（App 没开）时先打开 App（`launch`），再等它的套接字出现，最多等 `launchTimeout`；
+/// 调用的人说了不要打开（`launching: false`）时不打开，报 `NotRunning`。
 /// 只在一个线程里用（MCP 服务的调用队列）。
 public final class AppLink: @unchecked Sendable {
     /// 一次调用最多等这么久（导出很多实况也够用）；过了就断开，免得一直挂着
@@ -15,6 +16,9 @@ public final class AppLink: @unchecked Sendable {
     private let launch: @Sendable () throws -> Void
     private var channel: LineChannel?
     private var nextId = 0
+
+    /// App 没在运行，这次调用又说了不要为它把 App 打开
+    public struct NotRunning: Error {}
 
     public init(socketPath: String, launchTimeout: Duration = .seconds(20), launch: @escaping @Sendable () throws -> Void) {
         self.socketPath = socketPath
@@ -34,8 +38,9 @@ public final class AppLink: @unchecked Sendable {
     }
 
     /// 交给 App 执行一个请求（tools/list、tools/call），返回 App 的结果。
-    public func call(method: String, params: [String: Any]) throws -> [String: Any] {
-        let channel = try connected()
+    /// launching 为 false 时 App 没在运行就报 `NotRunning`，不打开它（App 开着但拒绝连接、出错照常报原因）。
+    public func call(method: String, params: [String: Any], launching: Bool = true) throws -> [String: Any] {
+        let channel = try connected(launching: launching)
         nextId += 1
         let id = nextId
         do {
@@ -76,7 +81,7 @@ public final class AppLink: @unchecked Sendable {
         if let existing = try? UnixSocket.connect(to: socketPath) {
             descriptor = existing
         } else {
-            guard launching else { throw MCPFailure("Vibepost 没有在运行") }
+            guard launching else { throw NotRunning() }
             try launch()
             descriptor = try waitForApp()
         }
