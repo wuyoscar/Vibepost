@@ -28,7 +28,9 @@ final class MCPTestClient: @unchecked Sendable {
     ) {
         let server = MCPServer(
             link: AppLink(socketPath: socketPath, launchTimeout: launchTimeout, launch: launch),
-            output: LineChannel(descriptor: fromServer.fileHandleForWriting.fileDescriptor)
+            output: LineChannel(descriptor: fromServer.fileHandleForWriting.fileDescriptor),
+            // 和真的一样：记下的工具清单放在套接字旁边
+            toolsFile: URL(fileURLWithPath: socketPath).deletingLastPathComponent().appendingPathComponent(MCPPaths.toolsName)
         )
         let input = LineChannel(descriptor: toServer.fileHandleForReading.fileDescriptor)
         Thread { server.run(input: input) }.start()

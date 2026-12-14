@@ -22,7 +22,7 @@ async function main() {
   const link = new AppLink(options(process.argv.slice(2)));
   let outputClosed = false;
   process.stdout.on('error', () => { outputClosed = true; link.close(); process.stdin.destroy(); });
-  const server = new MCPServer({ link, output: value => { if (!outputClosed) process.stdout.write(JSON.stringify(value) + '\n'); } });
+  const server = new MCPServer({ link, toolsFile: path.join(link.dataDir, 'mcp', 'tools.json'), output: value => { if (!outputClosed) process.stdout.write(JSON.stringify(value) + '\n'); } });
   let buffer = Buffer.alloc(0), discarding = false;
   for await (const chunk of process.stdin) {
     buffer = Buffer.concat([buffer, chunk]);

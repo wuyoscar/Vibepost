@@ -10,9 +10,32 @@ const result = (id, value) => ({ jsonrpc: '2.0', id, result: value });
 const failure = (id, code, message, data) => ({ jsonrpc: '2.0', id, error: { code, message, ...(data ? { data } : {}) } });
 const complete = value => ({ ...value, resultType: 'complete' });
 const key = id => `${typeof id === 'number' ? 'n' : 's'}:${id}`;
+const fs = require('node:fs');
 
 class MCPServer {
-  constructor({ link, output }) { this.link = link; this.output = output; this.queue = Promise.resolve(); this.pending = new Set(); this.cancelled = new Set(); }
+  // toolsFile: where the tool list the App last gave is remembered. MCP clients ask for the list as soon as they start;
+  // that must not open the App, so while it is closed the remembered list is the answer. Only a tool call opens it.
+  constructor({ link, output, toolsFile = null }) { this.link = link; this.output = output; this.toolsFile = toolsFile; this.listedFresh = false; this.queue = Promise.resolve(); this.pending = new Set(); this.cancelled = new Set(); }
+  remember(value) {
+    if (!Array.isArray(value?.tools)) return;
+    this.listedFresh = true;
+    if (!this.toolsFile) return;
+    try { fs.writeFileSync(this.toolsFile + '.tmp', JSON.stringify(value)); fs.renameSync(this.toolsFile + '.tmp', this.toolsFile); } catch {}
+  }
+  remembered() {
+    if (!this.toolsFile) return null;
+    try { const value = JSON.parse(fs.readFileSync(this.toolsFile, 'utf8')); return Array.isArray(value?.tools) ? value : null; } catch { return null; }
+  }
+  // App open: ask it and remember. App closed: the remembered list, without opening it; never remembered (fresh install): open it once.
+  async listTools(params) {
+    try { const value = await this.link.call('tools/list', params, { launching: false }); this.remember(value); return value; }
+    catch (error) {
+      if (!error.notRunning) throw error;
+      const known = this.remembered();
+      if (known) return known;
+      const value = await this.link.call('tools/list', params); this.remember(value); return value;
+    }
+  }
   send(message) { this.output(message); }
   enqueue(task) { const promise = this.queue.then(task); this.queue = promise.catch(() => {}); return promise; }
   async instructions() {
@@ -51,12 +74,15 @@ class MCPServer {
         try {
           if (this.cancelled.has(requestKey)) return;
           let response;
-          try { const value = await this.link.call(method, forwarded); response = result(id, modern ? complete(value) : value); }
+          let reached = false;
+          try { const value = method === 'tools/list' ? await this.listTools(forwarded) : await this.link.call(method, forwarded); reached = true; response = result(id, modern ? complete(value) : value); }
           catch (error) {
             if (method === 'tools/call') { const value = { content: [{ type: 'text', text: error.message || String(error) }], isError: true }; response = result(id, modern ? complete(value) : value); }
             else response = failure(id, -32603, error.message || String(error));
           }
           if (!this.cancelled.has(requestKey)) this.send(response);
+          // The list this process answered with was the remembered one and this call did reach the App: replace it with the App's current list.
+          if (reached && method === 'tools/call' && !this.listedFresh) this.remember(await this.link.callIfRunning('tools/list', {}));
         } finally { this.pending.delete(requestKey); this.cancelled.delete(requestKey); }
       });
       return;

@@ -5,6 +5,8 @@ import Foundation
 /// `io.modelcontextprotocol/protocolVersion`，2026-07-28，可以先 `server/discover`）。
 /// 握手、`server/discover` 与 `ping` 在这里回答；工具清单与调用（`tools/list`、`tools/call`）经 `AppLink` 交给正在运行的 MediaCraft
 /// 执行（页面里的 window.MediaCraftMCP），一次一个，按收到的顺序。
+/// 客户端一启动就要工具清单，不能为了一张清单把 App 打开：App 给过的清单记在 `toolsFile`，App 没开时照它回答；
+/// 调用工具（`tools/call`）时 App 没开才打开它。
 public final class MCPServer: @unchecked Sendable {
     public static let currentVersion = "2026-07-28"
     public static let legacyVersions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
@@ -32,10 +34,15 @@ public final class MCPServer: @unchecked Sendable {
     /// 排着或正在执行的调用；客户端取消了其中的：还没执行的不执行，执行完的不再回答
     private var pending: Set<String> = []
     private var cancelled: Set<String> = []
+    /// 记下的工具清单放在哪（nil：不记，每次都问 App）
+    private let toolsFile: URL?
+    /// 这个进程有没有拿到过 App 现在的清单（只在调用队列上用）
+    private var listedFresh = false
 
-    public init(link: AppLink, output: LineChannel) {
+    public init(link: AppLink, output: LineChannel, toolsFile: URL? = nil) {
         self.link = link
         self.output = output
+        self.toolsFile = toolsFile
     }
 
     /// 读 input 直到结尾（客户端关掉 stdin），等已经收下的调用做完（回答照常写出），再断开与 App 的连接。
@@ -126,8 +133,10 @@ public final class MCPServer: @unchecked Sendable {
         }
         guard !isCancelled(key) else { return }
         var reply: [String: Any]
+        var reached = false
         do {
-            let result = try link.call(method: method, params: params)
+            let result = method == "tools/list" ? try listTools(params) : try link.call(method: method, params: params)
+            reached = true
             reply = Self.result(id, modern ? Self.complete(result) : result)
         } catch {
             let message = error.localizedDescription
@@ -139,8 +148,40 @@ public final class MCPServer: @unchecked Sendable {
                 reply = Self.error(id, code: -32603, message)
             }
         }
-        guard !isCancelled(key) else { return }
-        send(reply)
+        if !isCancelled(key) { send(reply) }
+        // 这个进程回过的清单是记下的那份，而这次调用真的连上了 App：顺手换成 App 现在的
+        //（App 更新后多了工具，下一次启动的会话就能看到）
+        if reached, method == "tools/call", !listedFresh, let tools = link.callIfRunning(method: "tools/list", params: [:]) {
+            remember(tools)
+        }
+    }
+
+    /// 工具清单：App 开着就问它并记下；没开时回上次记下的那份，不打开 App。从没记过（刚装好）才打开它问一次
+    private func listTools(_ params: [String: Any]) throws -> [String: Any] {
+        do {
+            let tools = try link.call(method: "tools/list", params: params, launching: false)
+            remember(tools)
+            return tools
+        } catch is AppLink.NotRunning {
+            if let remembered = remembered() { return remembered }
+            let tools = try link.call(method: "tools/list", params: params)
+            remember(tools)
+            return tools
+        }
+    }
+
+    private func remember(_ tools: [String: Any]) {
+        guard tools["tools"] is [Any] else { return }
+        listedFresh = true
+        guard let toolsFile, let data = try? JSONSerialization.data(withJSONObject: tools, options: [.sortedKeys]) else { return }
+        try? data.write(to: toolsFile, options: .atomic)
+    }
+
+    private func remembered() -> [String: Any]? {
+        guard let toolsFile, let data = try? Data(contentsOf: toolsFile),
+              let tools = try? JSONSerialization.jsonObject(with: data) as? [String: Any], tools["tools"] is [Any]
+        else { return nil }
+        return tools
     }
 
     private func isCancelled(_ key: String) -> Bool {

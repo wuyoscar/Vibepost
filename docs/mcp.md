@@ -231,10 +231,10 @@ Agent（MCP 客户端）──stdio（JSON-RPC）── mediacraft-mcp ──Uni
 
 - `mediacraft-mcp` 由 Agent 启动，自己回答握手（`initialize` / `server/discover`）与 `ping`；`tools/list`、`tools/call` 经 `~/Library/Application Support/MediaCraft/mcp.sock` 交给正在运行的 App，一次一个，按收到的顺序。
 - **握手说明**（`instructions`）：一段通用说明（App 是什么、一般流程），App 开着、打开了「允许外部 Agent 连接」时后面再接上**写作技能的短版**与**操作手册全文**（向 App 要 `manual/get`，页面从 `src/skills/skills.js` 写出；操作手册和 [docs/manual.md](manual.md) 一样）。连不上时只有通用说明，提示用 `get_writing_skill`、`get_manual` 读两份内置技能——不为了握手把 App 打开，最多等 5 秒。
-- **App 没开**时它先打开 App（`open -b com.wuyoscar.mediacraft`），最多等 20 秒套接字出现；打不开、等不到都在工具结果里说明原因。App 中途退出或重新打开过，下一次调用自动重连。一次调用最多等 10 分钟（导出很多实况也够），过了就断开、说明可能没做完。
+- **调用工具时 App 没开**，它先打开 App（`open -b com.wuyoscar.mediacraft`），最多等 20 秒套接字出现；打不开、等不到都在工具结果里说明原因。App 中途退出或重新打开过，下一次调用自动重连。一次调用最多等 10 分钟（导出很多实况也够），过了就断开、说明可能没做完。
 - 每个 `mediacraft-mcp` 进程（一次 Agent 会话）有自己的会话编号，每个请求都带上：App 按它记这次会话在改哪篇稿子，重连、页面重新载入都还记得。
 - 同时开着两个 Vibepost（比如 Debug 构建与装好的）时，后开的不抢先开的套接字（它不接外部 Agent，设置里也不显示开关），退出时也不删别人的。
-- 工具清单也由 App 给：Claude Code 启动会话时就要清单，所以登记了 `mediacraft` 的会话一开始就会把 Vibepost 打开（只登记在需要它的项目里就不会打扰别处）。
+- 工具清单也由 App 给，但**只是要清单不会把 App 打开**：MCP 客户端（Claude Code、Codex、Antigravity……）一启动就要清单，所以 App 每次给的清单都记在套接字旁边的 `mcp-tools.json` 里，App 没开时照它回答；调用过一次工具后换成 App 现在的那份（App 更新后多了工具，下一次启动的会话就能看到）。从没记过（刚装好、还没连上过）才打开 App 问一次。App 开着但没打开「允许外部 Agent 连接」时，清单照旧回拒绝的原因。
 - 协议版本两代都认：握手式的旧版本（`initialize`，`2025-11-25`、`2025-06-18`、`2025-03-26`、`2024-11-05`）与现行的逐请求声明版本（`_meta` 里的 `io.modelcontextprotocol/protocolVersion`，`2026-07-28`，结果带 `resultType: "complete"`）。不认的版本回 `-32022`（`UnsupportedProtocolVersionError`），不支持的方法回 `-32601`。
 - 不支持批量请求（一行 JSON 数组），回 `-32600`。
 - App 这一侧的协议（套接字上每行一条 JSON）：连上后 App 先回 `{ "ready": true }`，或拒绝的原因 `{ "error": "…" }` 后断开；之后 `{ id, session, method, params }` → `{ id, result }` 或 `{ id, error }`；App 要断开时先发一行 `{ "error": "…" }`。页面怎么接见 [app-api.md 的 mcp 一节](app-api.md#mcp外部-agent)。
