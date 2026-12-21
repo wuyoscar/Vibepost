@@ -6,7 +6,7 @@ public enum MCPPaths {
     /// 打包在 MediaCraft.app/Contents/MacOS/ 里的 MCP 服务
     public static let serverName = "mediacraft-mcp"
     public static let socketName = "mcp.sock"
-    /// 记下的工具清单（App 上次给的），和套接字放在一起：App 没开时照它回答 `tools/list`
+    /// 工具清单（App 每次启动时写下），和套接字放在一起：App 没开时照它回答 `tools/list`
     public static let toolsName = "mcp-tools.json"
 
     /// `~/Library/Application Support/MediaCraft`：套接字 `mcp.sock`、设置 `mcp.json` 与记下的工具清单 `mcp-tools.json` 都在这里

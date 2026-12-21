@@ -124,9 +124,11 @@
     }
   }
 
+  const listed = () => TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+
   async function dispatch(request) {
     if (request.method === "tools/list") {
-      return { tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) };
+      return { tools: listed() };
     }
     if (request.method === "tools/call") return callTool(request);
     // 握手时 MCP 服务要的说明（接在握手说明后面）：写作技能的短版（全文用 get_writing_skill 读），再是操作手册全文（src/skills/skills.js）
@@ -201,6 +203,7 @@
     }
   });
   void refresh().catch(() => undefined);
+  void native?.rememberTools(listed()).catch(() => undefined);
 
   root.MediaCraftMCP = {
     handle,

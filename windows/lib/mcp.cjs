@@ -157,6 +157,15 @@ class McpService {
     return { available: Boolean(this.server && !this.disposed), enabled: this.enabled, clients: this.clients.size, command, agyCommand, mcpConfig, claudeConfig, codexConfig };
   }
 
+  // The page hands over its tool list when it starts; the stdio helper answers tools/list from it while the App is closed.
+  async rememberTools(tools) {
+    if (!Array.isArray(tools)) throw failure('要给 tools');
+    if (this.disposed) return {};
+    await fs.mkdir(this.directory, { recursive: true, mode: 0o700 });
+    await atomicJSON(path.join(this.directory, 'tools.json'), { tools });
+    return {};
+  }
+
   async setEnabled(enabled) {
     if (typeof enabled !== 'boolean') throw failure('要给 enabled');
     if (this.disposed) throw failure('Vibepost 正在关闭', 503);

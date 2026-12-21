@@ -61,6 +61,8 @@ struct MCPTests {
         let status = try await harness.evaluate("return await mediacraft.mcp.status()") as? [String: Any]
         client.close()
         let disconnected = try await harness.waitForPage("document.getElementById('mcpIndicator').hidden")
+        // 页面启动时把清单写在套接字旁边（App 没开时 mediacraft-mcp 照它回答）：和问 App 拿到的一样
+        let written = (try? JSONSerialization.jsonObject(with: Data(contentsOf: config.toolsFile))) as? [String: Any]
         await harness.tearDown()
         try? FileManager.default.removeItem(at: config.directory)
 
@@ -70,6 +72,8 @@ struct MCPTests {
         #expect(ping["result"] != nil)
         #expect((discover?["supportedVersions"] as? [String])?.first == "2026-07-28")
         #expect(discover?["resultType"] as? String == "complete")
+        let listedTools = modernList?["tools"] as? NSArray
+        #expect((listedTools?.count ?? 0) > 30 && written?["tools"] as? NSArray == listedTools, "写下的清单和 App 给的不一样")
         #expect((unsupported["error"] as? [String: Any])?["code"] as? Int == -32022)
         #expect((unknown["error"] as? [String: Any])?["code"] as? Int == -32601)
         #expect((batch["error"] as? [String: Any])?["code"] as? Int == -32600, "不支持批量请求")
@@ -650,7 +654,7 @@ struct MCPTests {
         #expect(first.pageErrors == [] && second.pageErrors == [])
     }
 
-    @Test("列工具清单不打开 App：App 给过的清单记在套接字旁边，App 没开时照它回答（从没记过才打开问一次）；调用工具时 App 没开才打开它，等套接字出现再连（有上限）；打不开、等不到都回清楚的原因")
+    @Test("列工具清单不打开 App：App 没开时照它上次启动写下的那份回答，没写过就说明原因；调用工具时 App 没开才打开它，等套接字出现再连（有上限）；打不开、等不到都回清楚的原因")
     func launchesAppOnlyForToolCalls() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mc-\(UUID().uuidString.prefix(8))")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -664,17 +668,18 @@ struct MCPTests {
         let names = { (reply: [String: Any]) in
             (((reply["result"] as? [String: Any])?["tools"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }
         }
-        // 刚装好：没记过清单，只能打开 App 问一次
+        // App 没开、也没写过清单：说清楚原因，照样不打开
         let first = MCPTestClient(socketPath: socket, launch: launch)
-        let asked = names(try await first.request("tools/list"))
-        let afterFirstList = launches.count
+        let unknown = (try await first.request("tools/list")["error"] as? [String: Any])?["message"] as? String ?? ""
         first.close()
-        try await FakeApp.waitUntilGone(at: socket)
+        let afterUnknown = launches.count
 
-        // 之后每次启动客户端都要清单：App 没开，照记下的回答，不打开
+        // App 启动过、写下了清单：客户端每次启动要清单都照它回答，不打开
+        try JSONSerialization.data(withJSONObject: ["tools": [["name": "get_manual"]]])
+            .write(to: folder.appendingPathComponent(MCPPaths.toolsName))
         let second = MCPTestClient(socketPath: socket, launch: launch)
-        let remembered = names(try await second.request("tools/list"))
-        let afterSecondList = launches.count
+        let written = names(try await second.request("tools/list"))
+        let afterList = launches.count
         // 真的调用工具才打开
         let called = try await second.call("list_drafts")
         let afterCall = launches.count
@@ -691,11 +696,10 @@ struct MCPTests {
         let failed = try await broken.call("list_drafts")
         broken.close()
 
-        #expect(asked == ["list_drafts"] && afterFirstList == 1)
-        #expect(remembered == ["list_drafts"] && afterSecondList == 1, "列清单又把 App 打开了：\(afterSecondList) 次")
-        #expect(!called.isError && afterCall == 2)
-        #expect(live == ["list_drafts"] && launches.count == 2)
-        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent(MCPPaths.toolsName).path))
+        #expect(unknown.contains("打开一次 Vibepost") && afterUnknown == 0, "\(unknown)；打开了 \(afterUnknown) 次")
+        #expect(written == ["get_manual"] && afterList == 0, "列清单把 App 打开了：\(afterList) 次")
+        #expect(!called.isError && afterCall == 1)
+        #expect(live == ["list_drafts"] && launches.count == 1)
         #expect(waited.isError && waited.text.contains("没有在 1 秒内准备好"), "\(waited.text)")
         #expect(failed.isError && failed.text == "没能打开 MediaCraft（测试）")
     }
@@ -717,16 +721,6 @@ private final class LaunchCounter: @unchecked Sendable {
 
 /// 假的 App：在套接字上接一个连接，回 ready，之后每个请求回一张只有 list_drafts 的工具清单；那个连接断了就「退出」
 private enum FakeApp {
-    /// 等它退出（套接字连不上了）
-    static func waitUntilGone(at path: String) async throws {
-        let deadline = ContinuousClock.now + .seconds(5)
-        while let descriptor = try? UnixSocket.connect(to: path) {
-            close(descriptor)
-            guard ContinuousClock.now < deadline else { throw MCPFailure("假的 App 没有退出") }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-    }
-
     static func start(at path: String) throws {
         let listener = try UnixSocket.listen(at: path)
         Thread {

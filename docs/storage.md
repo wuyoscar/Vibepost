@@ -194,7 +194,7 @@ description: 家常菜谱：用料、步骤、火候……
 | --- | --- |
 | `mcp.sock` | App 开着时监听的 Unix 域套接字，`mediacraft-mcp` 连它；权限 0600，App 启动时新建（先删掉上次留下的），退出时删掉 |
 | `mcp.json` | `{ allowExternalAgents }`：「允许外部 Agent 连接」开没开，没有这个文件时是关的 |
-| `mcp-tools.json` | App 上次给的工具清单，`mediacraft-mcp` 写的：App 没开时照它回答 `tools/list`，不为了一张清单把 App 打开。删了没关系，下次连上再记 |
+| `mcp-tools.json` | App 的工具清单，App 每次启动时写：App 没开时 `mediacraft-mcp` 照它回答 `tools/list`，不为了一张清单把 App 打开。删了没关系，下次启动 App 再写 |
 
 外部 Agent 的操作记录只在内存里（App 开着期间），不存盘；它改的稿子照常存进 IndexedDB。每次 Agent 会话认定的稿子记在 sessionStorage `mediacraft.mcp.working`（`{ 会话编号: 稿子 id }`，页面重新载入还在，退出 App 就没了）。
 

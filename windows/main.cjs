@@ -498,6 +498,8 @@ ipcMain.handle(
           return mcp.status();
         case "mcp/enabled":
           return await mcp.setEnabled(params.enabled);
+        case "mcp/tools":
+          return await mcp.rememberTools(params.tools);
         case "mcp/write": {
           const dispatch = activeDispatch.get(owner.id);
           if (

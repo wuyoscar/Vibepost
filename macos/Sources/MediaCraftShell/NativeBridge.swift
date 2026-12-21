@@ -1,7 +1,7 @@
 import Foundation
 
 /// 网页 → 壳的原生能力。页面通过 `POST mediacraft://app/__native/<action>?<参数>` 调用，
-/// body 是文件的二进制内容（`ai/*`、`window/*`、`manuals/*`、`templates/*`、`mcp/status`、`mcp/settings` 是 JSON，`live-photo` 是带文件的分段 body），
+/// body 是文件的二进制内容（`ai/*`、`window/*`、`manuals/*`、`templates/*`、`mcp/status`、`mcp/settings`、`mcp/tools` 是 JSON，`live-photo` 是带文件的分段 body），
 /// 返回 JSON（`live-photo` 成功时回分段 body）。文件读写与实况合成在后台执行，AirDrop 与剪贴板回到主线程。
 /// 每个窗口一个：知道请求来自哪个窗口（AI 的一轮只推给发起它的窗口），服务是全 App 共用的。
 final class NativeBridge: @unchecked Sendable {

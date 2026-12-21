@@ -13,27 +13,16 @@ const key = id => `${typeof id === 'number' ? 'n' : 's'}:${id}`;
 const fs = require('node:fs');
 
 class MCPServer {
-  // toolsFile: where the tool list the App last gave is remembered. MCP clients ask for the list as soon as they start;
-  // that must not open the App, so while it is closed the remembered list is the answer. Only a tool call opens it.
-  constructor({ link, output, toolsFile = null }) { this.link = link; this.output = output; this.toolsFile = toolsFile; this.listedFresh = false; this.queue = Promise.resolve(); this.pending = new Set(); this.cancelled = new Set(); }
-  remember(value) {
-    if (!Array.isArray(value?.tools)) return;
-    this.listedFresh = true;
-    if (!this.toolsFile) return;
-    try { fs.writeFileSync(this.toolsFile + '.tmp', JSON.stringify(value)); fs.renameSync(this.toolsFile + '.tmp', this.toolsFile); } catch {}
-  }
-  remembered() {
-    if (!this.toolsFile) return null;
-    try { const value = JSON.parse(fs.readFileSync(this.toolsFile, 'utf8')); return Array.isArray(value?.tools) ? value : null; } catch { return null; }
-  }
-  // App open: ask it and remember. App closed: the remembered list, without opening it; never remembered (fresh install): open it once.
+  // toolsFile: the tool list, written by the App every time it starts. MCP clients ask for the list as soon as they start;
+  // that must never open the App. Only a tool call does.
+  constructor({ link, output, toolsFile = null }) { this.link = link; this.output = output; this.toolsFile = toolsFile; this.queue = Promise.resolve(); this.pending = new Set(); this.cancelled = new Set(); }
+  // App open: ask it. App closed: the list it wrote when it last started.
   async listTools(params) {
-    try { const value = await this.link.call('tools/list', params, { launching: false }); this.remember(value); return value; }
+    try { return await this.link.call('tools/list', params, { launching: false }); }
     catch (error) {
       if (!error.notRunning) throw error;
-      const known = this.remembered();
-      if (known) return known;
-      const value = await this.link.call('tools/list', params); this.remember(value); return value;
+      try { const value = JSON.parse(fs.readFileSync(this.toolsFile, 'utf8')); if (Array.isArray(value?.tools)) return value; } catch {}
+      throw new Error('Vibepost 没开，也还没写下工具清单。打开一次 Vibepost，再重新连接');
     }
   }
   send(message) { this.output(message); }
@@ -74,15 +63,12 @@ class MCPServer {
         try {
           if (this.cancelled.has(requestKey)) return;
           let response;
-          let reached = false;
-          try { const value = method === 'tools/list' ? await this.listTools(forwarded) : await this.link.call(method, forwarded); reached = true; response = result(id, modern ? complete(value) : value); }
+          try { const value = method === 'tools/list' ? await this.listTools(forwarded) : await this.link.call(method, forwarded); response = result(id, modern ? complete(value) : value); }
           catch (error) {
             if (method === 'tools/call') { const value = { content: [{ type: 'text', text: error.message || String(error) }], isError: true }; response = result(id, modern ? complete(value) : value); }
             else response = failure(id, -32603, error.message || String(error));
           }
           if (!this.cancelled.has(requestKey)) this.send(response);
-          // The list this process answered with was the remembered one and this call did reach the App: replace it with the App's current list.
-          if (reached && method === 'tools/call' && !this.listedFresh) this.remember(await this.link.callIfRunning('tools/list', {}));
         } finally { this.pending.delete(requestKey); this.cancelled.delete(requestKey); }
       });
       return;

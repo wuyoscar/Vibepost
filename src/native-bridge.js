@@ -288,6 +288,8 @@
       // { available, enabled, clients, command }：有没有在监听、「允许外部 Agent 连接」开没开、连着几个、接入命令
       status: () => callJson("mcp/status"),
       setEnabled: (enabled) => callJson("mcp/settings", { enabled }),
+      // 把工具清单交给壳记下：App 没开时 mediacraft-mcp 照它回答，不为了一张清单把 App 打开
+      rememberTools: (tools) => callJson("mcp/tools", { tools }),
       // 外部 Agent 的导出：把做好的文件交给壳，写进这次调用（request）登记的目录，返回 { path, name }
       write: (request, name, blob) => call("mcp/write", { request, name }, blob),
       // event：{ type: "clients", count }

@@ -27,6 +27,7 @@ public struct MCPConfiguration: Sendable {
 
     var socketPath: String { directory.appendingPathComponent(MCPPaths.socketName).path }
     var settingsFile: URL { directory.appendingPathComponent("mcp.json") }
+    var toolsFile: URL { directory.appendingPathComponent(MCPPaths.toolsName) }
 }
 
 /// 外部 Agent 的连接：终端里的 Claude Code 等启动的 `mediacraft-mcp` 经 Unix 域套接字连进来（协议见 `AppLink`），
@@ -269,6 +270,8 @@ final class ExternalAgents: @unchecked Sendable {
             } catch {
                 return .failure(500, "设置没能保存：\(error.localizedDescription)")
             }
+        case "tools":
+            return rememberTools(body)
         case "write":
             return write(request: query["request"] ?? "", name: query["name"] ?? "", data: body)
         default:
@@ -287,6 +290,20 @@ final class ExternalAgents: @unchecked Sendable {
             "codexCommand": configuration.map { "codex mcp add mediacraft -- \"\($0.serverPath)\"" } ?? NSNull(),
             "mcpConfig": configuration.map { ["mcpServers": ["mediacraft": ["command": $0.serverPath]]] } ?? NSNull(),
         ]
+    }
+
+    /// 页面启动时交来的工具清单，记在套接字旁边：`mediacraft-mcp` 在 App 没开时照它回答 `tools/list`，不为了一张清单把 App 打开
+    private func rememberTools(_ body: Data) -> NativeBridge.Reply {
+        guard let request = try? JSONSerialization.jsonObject(with: body) as? [String: Any], request["tools"] is [Any]
+        else { return .failure(400, "要给 tools") }
+        guard let configuration else { return .ok() }
+        do {
+            try FileManager.default.createDirectory(at: configuration.directory, withIntermediateDirectories: true)
+            try body.write(to: configuration.toolsFile, options: .atomic)
+            return .ok()
+        } catch {
+            return .failure(500, "工具清单没能记下：\(error.localizedDescription)")
+        }
     }
 
     /// 开关存进 mcp.json；关掉时断开已有的连接（先告诉对方为什么）

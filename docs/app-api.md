@@ -735,6 +735,7 @@ images:                             # 可省：图片编号 → 路径（自带�
 | --- | --- | --- |
 | `mcp/status` | — | `MCPStatus` |
 | `mcp/settings` | `{ enabled }` | `MCPStatus` |
+| `mcp/tools` | `{ tools }` | 页面启动时交来的工具清单，壳写进 `mcp-tools.json`（Windows 是 `mcp/tools.json`），App 没开时 `mediacraft-mcp` 照它回答 `tools/list` |
 | `mcp/write?request=<凭据>&name=<文件名>` | 文件本体 | 外部 Agent 的导出：写进这次 `export` 调用登记的目录（凭据只在这次调用进行中有效，页面自己选不了目录），文件名只取最后一段；同名文件已经有了且没给 `overwrite: true` 时失败。返回 `{ path, name }` |
 
 壳 → 页面：外部 Agent 的每个请求，壳调用页面的 `window.MediaCraftMCP.handle(JSON 文本)`（页面还在载入时等它准备好，最多 30 秒），收到 `{ result }` 或 `{ error }`（JSON 文本）。请求是 `{ session, method: "tools/list" | "tools/call", params, files?, exportRequest? }`：`session` 是 `mediacraft-mcp` 这次会话的编号（重连不变）；`files` 是壳按 `import_images` 的路径读好、校验过的图片（`[{ path, name, type, data（base64）}]`，页面不自己读本机文件）；`exportRequest` 是 `export` 的凭据。连接数变化时派发 `window` 上的 `mediacraft:native-mcp` 事件，`detail` 是 `{ type: "clients", count }`；当同一用户（或 Windows 上已通过令牌认证）的外部 Agent 在开关关闭时尝试连接，壳按 5 秒限频派发 `{ type: "refused", reason: "disabled" }`。

@@ -199,7 +199,7 @@ test('App startup removes inherited Electron Node mode and passes the requested 
   } finally { if (before === undefined) delete process.env.ELECTRON_RUN_AS_NODE; else process.env.ELECTRON_RUN_AS_NODE = before; }
 });
 
-test('listing tools does not open the App once a list is remembered; a tool call does', async t => {
+test('listing tools never opens the App; a tool call does', async t => {
   await fs.mkdir(scratch, { recursive: true });
   const directory = await fs.mkdtemp(path.join(scratch, 'case-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
@@ -223,16 +223,18 @@ test('listing tools does not open the App once a list is remembered; a tool call
     await server.close(); return out.map(message => message.result ?? message.error);
   };
   const names = value => value.tools.map(tool => tool.name);
-  // Fresh install: nothing remembered, the App is opened once to ask.
-  assert.deepEqual(names((await session(['tools/list']))[0]), ['list_drafts']); assert.equal(launches, 1);
-  // Later client starts with the App closed: the remembered list, no launch.
-  running = false; tools = [{ name: 'list_drafts' }, { name: 'fit_pages' }];
-  assert.deepEqual(names((await session(['tools/list']))[0]), ['list_drafts']); assert.equal(launches, 1);
-  // A tool call opens it, and the remembered list is refreshed from the App that is now running.
-  const [listed, called] = await session(['tools/list'], ['tools/call', { name: 'list_drafts' }]);
-  assert.deepEqual(names(listed), ['list_drafts']); assert.equal(called.content[0].text, 'ok'); assert.equal(launches, 2);
-  assert.deepEqual(names(JSON.parse(await fs.readFile(toolsFile, 'utf8'))), ['list_drafts', 'fit_pages']);
-  // A refusal (external agents turned off) is reported, not papered over with the remembered list.
+  // The App never wrote a list: say why, still no launch.
+  assert.match((await session(['tools/list']))[0].message, /打开一次 Vibepost/); assert.equal(launches, 0);
+  // The App wrote its list when it last started: that is the answer, no launch.
+  await new McpService({ dataDir: path.join(directory, 'data'), dispatch() {} }).rememberTools(tools);
+  await fs.copyFile(path.join(directory, 'data', 'mcp', 'tools.json'), toolsFile);
+  assert.deepEqual(names((await session(['tools/list']))[0]), ['list_drafts']); assert.equal(launches, 0);
+  // Only a tool call opens it; while it runs, the list comes from the App.
+  tools = [{ name: 'list_drafts' }, { name: 'fit_pages' }];
+  const [listed, called, live] = await session(['tools/list'], ['tools/call', { name: 'list_drafts' }], ['tools/list']);
+  assert.deepEqual(names(listed), ['list_drafts']); assert.equal(called.content[0].text, 'ok'); assert.equal(launches, 1);
+  assert.deepEqual(names(live), ['list_drafts', 'fit_pages']);
+  // A refusal (external agents turned off) is reported, not papered over with the written list.
   link.call = async () => { throw Object.assign(new Error(DISABLED), { refused: true }); };
   assert.match((await session(['tools/list']))[0].message, new RegExp(DISABLED.slice(0, 8)));
 });

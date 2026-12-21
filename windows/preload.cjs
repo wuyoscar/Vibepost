@@ -121,6 +121,7 @@ const bridge = {
   mcp: {
     status: () => call("mcp/status"),
     setEnabled: (enabled) => call("mcp/enabled", { enabled }),
+    rememberTools: (tools) => call("mcp/tools", { tools }),
     write: async (request, name, blob) =>
       call("mcp/write", { request, name, data: await bytes(blob) }),
     onEvent: (callback) => listen("mcp", callback),
