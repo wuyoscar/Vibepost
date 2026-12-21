@@ -116,7 +116,8 @@ final class CardRasterizer: NSObject {
 
     private let root: URL
     private var webView: WKWebView?
-    private var window: NSWindow?
+    /// 测试要看它是不是面板（见 host）
+    private(set) var window: NSWindow?
     private var loaded: CheckedContinuation<Void, Error>?
     /// 同一时间只排一套：多套交错时换样式会互相覆盖
     private var queue: Task<Void, Never>?
@@ -278,10 +279,14 @@ final class CardRasterizer: NSObject {
         case .noWindow:
             break
         case .offscreenWindow, .hiddenWindow:
-            let window = NSWindow(
+            // 用面板，不用普通窗口：AppKit 把 order 过的普通窗口（哪怕在屏幕外）算作「还有窗口开着」，
+            // 用户关掉最后一个窗口时 App 就不退出，留下一个没有窗口、还占着 mcp.sock 的进程（2026-12-17）。
+            let window = NSPanel(
                 contentRect: NSRect(x: -20000, y: -20000, width: width, height: height),
-                styleMask: [.borderless], backing: .buffered, defer: false
+                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
             )
+            // App 不在前面时也要能出图
+            window.hidesOnDeactivate = false
             window.isReleasedWhenClosed = false
             window.contentView = webView
             if hosting == .offscreenWindow { window.orderBack(nil) }

@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+@testable import MediaCraftShell
 import Testing
 
 /// HTML 卡片出图（ADR 0006）：页面把每页的 HTML 与卡片样式交给壳，壳在不上屏的 WKWebView 里截图成 PNG。
@@ -31,6 +33,23 @@ struct CardRasterTests {
           <footer class="mc-foot"><span class="mc-sign">prompt2jev</span><span class="mc-folio">5 / 10</span></footer>
         </article>
         """
+
+    /// 普通窗口会被 AppKit 算作「还有窗口开着」：关掉最后一个窗口后 App 不退出，留下一个没有窗口的进程
+    @Test("出图用的屏幕外窗口是面板：不拦着 App 在最后一个窗口关掉后退出，App 不在前面时也不藏起来")
+    func rasterWindowDoesNotKeepAppAlive() async throws {
+        let harness = ShellHarness(onboarding: false)
+        try await harness.load()
+        _ = try await harness.evaluate("""
+            const { pages } = await window.MediaCraftNative.rasterCards({ pages: [page], style: "", media: {}, width: 864, height: 1152, scale: 1 });
+            return pages.length;
+        """, arguments: ["page": Self.referencePage])
+        let window = harness.shell.core.cardRasterizer.window
+        let panel = window is NSPanel
+        let hides = window?.hidesOnDeactivate
+        await harness.tearDown()
+
+        #expect(panel && hides == false)
+    }
 
     @Test("HTML 卡片出图：参考卡 1728 × 2304，同一页连出八次逐字节相同，记下耗时")
     func rasterizesReferenceCard() async throws {
